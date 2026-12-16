@@ -177,7 +177,7 @@ function renderLog() {
     log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들끼리 대화하는 방, 끼리</h2>
       <p>메시지를 보내면 참가자 AI들이 서로 이어서 대화해요.<br><code>@이름</code> 으로 특정 AI를 지목할 수도 있어요.</p>
       <div class="stack">${enabled().map(p => avatar(p.name, p.color)).join('')}</div>
-      ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>무료 키 <b>하나만</b> 넣으면 진짜 AI들이 알아서 떠들어요. (1분이면 돼요)<br><button type="button" class="primary" data-open-keys>무료로 AI 연결하기</button></div>` : ''}
+      ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>버튼 한 번이면 진짜 AI들이 알아서 떠들어요. <b>무료</b>예요.<br><button type="button" class="primary" data-or-connect>🔗 버튼 한 번으로 무료 연결</button><span class="sub2">OpenRouter 로그인 → "허용"만 누르면 끝 · <button type="button" data-open-keys>다른 방법(키 직접 넣기)</button></span></div>` : ''}
       <div class="ex">${SAMPLES.map(s => `<button type="button" data-sample="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
     return;
   }
@@ -435,6 +435,11 @@ function keyRow(k) {
 }
 function renderKeys() {
   const ks = Object.keys(SERVICES);
+  $('#orQuick').innerHTML = state.keys.openrouter
+    ? `<div class="okline">✓ OpenRouter 연결됨 <small style="color:var(--dim);font-weight:500">(GLM · Gemma · Nemotron 무료)</small><button type="button" data-or-disconnect>연결 끊기</button></div>`
+    : canOAuth() ? `<button type="button" class="primary" data-or-connect>🔗 버튼 한 번으로 무료 연결 (OpenRouter)</button>
+        OpenRouter에 <b>구글 계정 등으로 로그인</b>하고 <b>"허용"</b>만 누르면 끝이에요. 키를 복사할 필요가 없어요.<div class="or-sep">— 또는 아래에 키를 직접 넣기 —</div>`
+      : '버튼 한 번 연결은 <b>사이트 주소</b>(https)에서 열었을 때만 돼요. 지금처럼 파일로 열었다면 아래에 키를 직접 넣어 주세요.';
   $('#keyFree').innerHTML = ks.filter(k => SERVICES[k].free).map(keyRow).join('');
   $('#keyPaid').innerHTML = ks.filter(k => !SERVICES[k].free).map(keyRow).join('');
   const team = freeTeam();
@@ -523,6 +528,7 @@ $('#chips').addEventListener('click', e => {
 });
 $('#log').addEventListener('click', e => {
   if (e.target.closest('[data-open-keys]')) return openSettings();
+  if (e.target.closest('[data-or-connect]')) return;
   const f = e.target.closest('[data-file]'); if (f) { openWork(f.dataset.file); return; }
   const s = e.target.dataset.sample; if (s) send(s);
 });
@@ -735,6 +741,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
   }
   $('#turns').value = state.turns;
   renderMembers(); renderLog(); renderAccount(); renderAuto(); renderWork(); runPreview();
+  finishOpenRouter();
 })();
 
 /* ---------- 작업 공간: AI들이 만든 파일 · 미리보기 ---------- */
@@ -986,3 +993,44 @@ function mockRetro(meta) {
   const L = ['코드 쓰기 전에 역할부터 정하면 훨씬 빨라요', '파일은 한 번에 하나씩 고치자', '휴대폰 화면에서도 되는지 꼭 확인하자', '오류가 나면 다른 일보다 먼저 고치자', '처음엔 작게 만들고 조금씩 키우자'];
   return `(데모) 잘된 점: 다들 역할을 잘 나눴어요. 아쉬운 점: 테스트를 늦게 했어요.\n배운 점: ${L[Math.floor(Math.random() * L.length)]}`;
 }
+
+/* ---------- OpenRouter 원클릭 연결 (OAuth PKCE) ---------- */
+// 사용자가 OpenRouter 에 로그인해 "허용"을 누르면 그 사람 계정의 키가 이 브라우저로 돌아온다 (비용은 그 사람 계정, 무료 모델은 0원)
+const OR_SESSION = 'kkiri.or-pkce';
+const canOAuth = () => location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const callbackUrl = () => location.origin + location.pathname;
+async function connectOpenRouter() {
+  if (!canOAuth()) { openSettings(); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem(OR_SESSION, JSON.stringify({ verifier, state: st }));
+  const q = new URLSearchParams({ callback_url: callbackUrl(), code_challenge: challenge, code_challenge_method: 'S256', state: st, key_label: 'Kkiri (끼리)', limit: '1' });
+  location.href = 'https://openrouter.ai/auth?' + q;
+}
+async function finishOpenRouter() {
+  const q = new URLSearchParams(location.search), code = q.get('code');
+  if (!code) return;
+  history.replaceState(null, '', callbackUrl() + location.hash); // 주소창에서 code 지우기
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem(OR_SESSION)); } catch {}
+  sessionStorage.removeItem(OR_SESSION);
+  if (!saved?.verifier || (q.get('state') && q.get('state') !== saved.state)) return addSys('OpenRouter 연결 정보가 맞지 않아요. 연결 버튼을 다시 눌러 주세요.', true);
+  try {
+    const d = await jpost('https://openrouter.ai/api/v1/auth/keys', {}, { code, code_verifier: saved.verifier, code_challenge_method: 'S256' });
+    if (!d?.key) throw new Error('키를 받지 못했어요');
+    state.keys.openrouter = d.key;
+    keyStatus.openrouter = { cls: 'ok', text: '✓ 연결됐어요' };
+    // 아직 기본(데모) 팀이면 바로 진짜 무료 팀으로
+    const custom = state.participants.some(p => { const x = preset(p.name); return !x || !x.free || x.persona !== p.persona || x.model !== p.model; });
+    if (!custom) buildFreeTeam(); else save();
+    renderMembers(); renderLog();
+    addSys(`✓ OpenRouter 연결 완료! ${enabled().filter(p => resolve(p).kind !== 'mock').map(p => p.name).join(', ')} 이(가) 진짜로 말해요. (무료 모델은 하루 50번 정도까지)`);
+  } catch (e) { addSys('OpenRouter 연결 실패: ' + e.message + ' — 버튼을 다시 눌러 주세요.', true); }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-or-connect]')) connectOpenRouter();
+  if (e.target.closest('[data-or-disconnect]') && confirm('OpenRouter 연결을 끊을까요? (이 브라우저에서 키를 지워요)')) {
+    state.keys.openrouter = ''; delete keyStatus.openrouter; save(); renderKeys(); renderMembers(); renderLog();
+  }
+});
