@@ -1,0 +1,675 @@
+// AI 단톡방 — 클라이언트
+const $ = (s, r = document) => r.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const COLORS = ['#d97757', '#10a37f', '#4285f4', '#a855f7', '#e11d48', '#ca8a04', '#0891b2', '#65a30d'];
+// 키를 한 번만 넣으면 그 서비스의 AI들이 모두 연결되는 "키 보관함"
+const SERVICES = {
+  google: { label: 'Google AI Studio', who: 'Gemini', free: true, get: 'https://aistudio.google.com/apikey', ph: 'AIza...', kind: 'google' },
+  groq: { label: 'Groq', who: 'GPT-OSS · Qwen', free: true, get: 'https://console.groq.com/keys', ph: 'gsk_...', kind: 'compat', url: 'https://api.groq.com/openai/v1' },
+  openrouter: { label: 'OpenRouter', who: 'GLM · Gemma · Nemotron 등', free: true, get: 'https://openrouter.ai/settings/keys', ph: 'sk-or-...', kind: 'compat', url: 'https://openrouter.ai/api/v1' },
+  anthropic: { label: 'Anthropic', who: 'Claude', get: 'https://platform.claude.com/settings/keys', ph: 'sk-ant-...', kind: 'anthropic' },
+  openai: { label: 'OpenAI', who: 'GPT', get: 'https://platform.openai.com/api-keys', ph: 'sk-...', kind: 'openai' },
+};
+const PRESETS = [
+  { name: 'Gemini', model: 'gemini-3.8-flash', via: 'google', free: true, persona: '호기심이 많고 색다른 관점을 던진다. 다른 참가자의 의견에 건설적으로 반론하기를 즐긴다.' },
+  { name: 'GPT-OSS', model: 'openai/gpt-oss-120b', via: 'groq', free: true, persona: '활발하고 실용적이다. 구체적인 예시와 바로 써먹을 수 있는 제안을 잘 한다.' },
+  { name: 'Qwen', model: 'qwen/qwen3.8-27b', via: 'groq', free: true, persona: '꼼꼼하고 차분하다. 다른 사람 말의 허점을 잘 찾아내지만 말투는 부드럽다.' },
+  { name: 'GLM', model: 'z-ai/glm-5.3:free', via: 'openrouter', free: true, persona: '아이디어가 넘치고 엉뚱하다. 일단 해 보자는 쪽이다.' },
+  { name: 'Gemma', model: 'google/gemma-4-31b-it:free', via: 'openrouter', free: true, persona: '친근하고 리액션이 좋다. 분위기를 띄우고 다른 사람 말을 잘 받아 준다.' },
+  { name: 'Nemotron', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'openrouter', free: true, persona: '분석적이고 냉정하다. 숫자와 근거를 좋아한다.' },
+  { name: 'Gemini Hydrogen', model: 'gemini-4-hydrogen', via: 'google', free: true, persona: '차분하고 깊이 생각한다. 큰 그림을 정리해 주는 역할을 자주 맡는다.' },
+  { name: 'Gemini Lite', model: 'gemini-3.5-flash-lite', via: 'google', free: true, persona: '말이 짧고 빠르다. 핵심만 콕 집는다.' },
+  { name: 'Claude', model: 'claude-sonnet-5-5', via: 'anthropic', persona: '사려 깊고 따뜻하며 정확하게 말하는 편. 가끔 가벼운 유머를 섞는다.' },
+  { name: 'GPT', model: 'gpt-5.6-luna', via: 'openai', persona: '활발하고 실용적이다. 구체적인 예시와 바로 써먹을 수 있는 제안을 잘 한다.' },
+  { name: 'Llama (내 컴퓨터)', model: 'llama3.2', baseUrl: 'http://localhost:11434/v1', persona: '솔직하고 간결하게 말한다.' },
+  { name: '새 AI', model: '', persona: '솔직하고 간결하게 말한다.' },
+];
+const preset = n => PRESETS.find(x => x.name === n);
+// 참가자가 어느 서비스 키를 쓰는지: 정해 둔 via, 없으면 모델 이름으로 추측
+function serviceOf(p) {
+  if (p.via && SERVICES[p.via]) return p.via;
+  const m = (p.model || '').trim().toLowerCase(), k = state.keys || {};
+  if (m.startsWith('claude')) return 'anthropic';
+  if (m.startsWith('gemini')) return 'google';
+  if (/^(gpt|o\d|chatgpt)/.test(m)) return 'openai';
+  if (m.includes('/')) return k.openrouter || !k.groq ? 'openrouter' : 'groq';
+  return null;
+}
+// 키·모델 이름·주소만 보고 어느 서비스인지 자동 판별
+function resolve(p) {
+  const key = (p.apiKey || '').trim(), url = (p.baseUrl || '').trim(), m = (p.model || '').trim().toLowerCase();
+  if (url) return { kind: 'compat', url, key };
+  if (key) {
+    if (key.startsWith('sk-or-')) return { kind: 'compat', url: SERVICES.openrouter.url, key };
+    if (key.startsWith('sk-ant-') || m.startsWith('claude')) return { kind: 'anthropic', key };
+    if (key.startsWith('AIza') || m.startsWith('gemini')) return { kind: 'google', key };
+    if (key.startsWith('gsk_')) return { kind: 'compat', url: SERVICES.groq.url, key };
+    if (key.startsWith('xai-') || m.startsWith('grok')) return { kind: 'compat', url: 'https://api.x.ai/v1', key };
+    if (m.startsWith('deepseek')) return { kind: 'compat', url: 'https://api.deepseek.com/v1', key };
+    if (/^(mistral|codestral|ministral)/.test(m)) return { kind: 'compat', url: 'https://api.mistral.ai/v1', key };
+    return { kind: 'openai', key };
+  }
+  const s = serviceOf(p), sk = s && (state.keys?.[s] || '').trim();
+  if (sk) return { kind: SERVICES[s].kind, url: SERVICES[s].url, key: sk, service: s };
+  return serverCan(p) ? { kind: 'server' } : { kind: 'mock', service: s };
+}
+function howText(p) {
+  const r = resolve(p);
+  if (r.service && r.kind !== 'mock') return `${SERVICES[r.service].label} 키로 연결돼요${SERVICES[r.service].free ? ' · 무료' : ''}`;
+  if (r.kind === 'mock') return r.service ? `${SERVICES[r.service].label} 키가 없어서 데모 응답을 해요 (위 "AI 연결"에 키를 넣으면 진짜로 말해요)` : '키가 없어서 데모 응답을 해요';
+  return { server: '로그인 계정으로 연결돼요 · 키 필요 없음', anthropic: 'Claude(Anthropic)에 연결돼요', google: 'Gemini(Google)에 연결돼요',
+    openai: 'OpenAI에 연결돼요', compat: 'OpenAI 호환 서버에 연결돼요: ' + (r.url || '') }[r.kind];
+}
+const SAMPLES = [
+  '파인애플 피자는 음식일까, 범죄일까? 각자 입장을 정해서 토론해 봐!',
+  '주말에 서울에서 하루 데이트 코스를 같이 짜 줘.',
+  '다들 자기소개부터 해 보자. 서로 뭘 잘하는지 궁금해.',
+];
+const STORE = 'aichat.v2';
+const MAX_CONTEXT = 60; // AI에게 보내는 최근 메시지 수
+
+let state = load() || { participants: [], topic: '', userName: '나', turns: 3, transcript: [] };
+state.keys = state.keys || {};
+let run = null; // 진행 중인 AI 턴 {ac}
+let pending = []; // 사용자가 @로 지목해 우선 발언할 AI id 큐
+let speakingId = null;
+let serverKeys = {};
+
+function load() { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } }
+function save() { localStorage.setItem(STORE, JSON.stringify(state)); pushState(); }
+
+/* ---------- 참가자 ---------- */
+function newParticipant(preset = PRESETS[PRESETS.length - 1]) {
+  const used = new Set(state.participants.map(p => p.name));
+  let name = preset.name, n = 2;
+  while (used.has(name)) name = `${preset.name} ${n++}`;
+  return { id: uid(), name, model: preset.model, via: preset.via || '', persona: preset.persona, baseUrl: preset.baseUrl || '', apiKey: '',
+    color: COLORS[state.participants.length % COLORS.length], enabled: true };
+}
+// 가진 무료 키로 서로 다른 AI 팀 구성 (최대 5명)
+function freeTeam() {
+  const k = state.keys, has = s => !!(k[s] || '').trim(), names = [];
+  if (has('google')) names.push('Gemini');
+  if (has('groq')) names.push('GPT-OSS', 'Qwen');
+  if (has('openrouter')) names.push('GLM', 'Gemma', 'Nemotron');
+  if (has('google')) names.push('Gemini Hydrogen', 'Gemini Lite');
+  return names.slice(0, 5);
+}
+function buildFreeTeam() {
+  const names = freeTeam(); if (!names.length) return false;
+  state.participants = [];
+  for (const n of names) state.participants.push(newParticipant(preset(n)));
+  save(); return true;
+}
+const byId = id => state.participants.find(p => p.id === id);
+const enabled = () => state.participants.filter(p => p.enabled);
+
+/* ---------- 멘션 ---------- */
+function mentionsIn(text) {
+  const low = text.toLowerCase();
+  return state.participants
+    .map(p => ({ p, i: low.indexOf('@' + p.name.toLowerCase()) }))
+    .filter(x => x.i >= 0).sort((a, b) => a.i - b.i).map(x => x.p);
+}
+
+function fmt(text) {
+  let h = esc(text).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  for (const p of [...state.participants].sort((a, b) => b.name.length - a.name.length)) {
+    const re = new RegExp('@' + esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    h = h.replace(re, m => `<span class="at">${m}</span>`);
+  }
+  return h;
+}
+
+/* ---------- 렌더링 ---------- */
+const avatar = (name, color) => `<div class="av" style="background:linear-gradient(135deg,${esc(color)},color-mix(in srgb,${esc(color)} 68%,#000));--ring:${esc(color)}66">${esc([...name][0] || '?')}</div>`;
+const ICON = {
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+};
+const timeStr = ts => ts ? new Date(ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
+
+function renderMembers() {
+  $('#members').innerHTML = state.participants.map(p => `
+    <div class="member ${p.enabled ? '' : 'off'} ${speakingId === p.id ? 'speaking' : ''}">
+      ${avatar(p.name, p.color)}
+      <div class="meta"><div class="nm">${esc(p.name)}</div><div class="md">${esc(p.model || '모델 미지정')}${resolve(p).kind === 'mock' ? ' · 데모' : ''}</div></div>
+      <button class="switch ${p.enabled ? 'on' : ''}" data-toggle="${p.id}" title="${p.enabled ? '대화에서 빼기' : '대화에 넣기'}"></button>
+    </div>`).join('') || '<div style="color:var(--dim);font-size:13px;padding:8px">참가자가 없어요. 설정에서 추가하세요.</div>';
+  $('#chips').innerHTML = state.participants.filter(p => p.enabled)
+    .map(p => `<button type="button" data-at="${esc(p.name)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join('');
+  const on = enabled();
+  $('#count').textContent = on.length;
+  const t = $('#topicLabel'); t.textContent = state.topic || '방 주제 없음'; t.classList.toggle('none', !state.topic);
+  $('#subLabel').textContent = on.length ? on.map(p => p.name).join(' · ') + (state.userName ? ` · ${state.userName}` : '') : '참여 중인 AI가 없어요';
+  $('#btnTheme').innerHTML = document.documentElement.dataset.theme === 'dark' ? ICON.sun : ICON.moon;
+}
+
+function msgHTML(m, prev) {
+  if (m.author === 'sys') return `<div class="sys ${m.err ? 'err' : ''}" data-id="${m.id}">${esc(m.text)}</div>`;
+  const me = m.author === 'user';
+  const cont = prev && prev.author === m.author && m.ts && prev.ts && m.ts - prev.ts < 300000;
+  const tm = timeStr(m.ts);
+  if (me) return `<div class="msg me ${cont ? 'cont' : ''}" data-id="${m.id}"><div class="body"><div class="bubble" title="${tm}">${fmt(m.text)}</div></div></div>`;
+  return `<div class="msg ${cont ? 'cont' : ''}" data-id="${m.id}">
+    ${cont ? '<div class="slot"></div>' : avatar(m.name, m.color)}
+    <div class="body">${cont ? '' : `<div class="who"><b style="color:${esc(m.color)}">${esc(m.name)}</b><span class="tag">${esc(m.model || '')}</span><time>${tm}</time></div>`}
+    <div class="bubble" title="${tm}">${fmt(m.text)}</div></div></div>`;
+}
+
+function renderLog() {
+  const log = $('#log');
+  if (!state.transcript.length) {
+    log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들이 모인 방이에요</h2>
+      <p>메시지를 보내면 참가자 AI들이 서로 이어서 대화해요.<br><code>@이름</code> 으로 특정 AI를 지목할 수도 있어요.</p>
+      <div class="stack">${enabled().map(p => avatar(p.name, p.color)).join('')}</div>
+      ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>무료 키 <b>하나만</b> 넣으면 진짜 AI들이 알아서 떠들어요. (1분이면 돼요)<br><button type="button" class="primary" data-open-keys>무료로 AI 연결하기</button></div>` : ''}
+      <div class="ex">${SAMPLES.map(s => `<button type="button" data-sample="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+    return;
+  }
+  log.innerHTML = state.transcript.map((m, i) => msgHTML(m, state.transcript[i - 1])).join('');
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendMsg(m) {
+  m.ts = m.ts || Date.now();
+  const prev = state.transcript[state.transcript.length - 1];
+  state.transcript.push(m); save();
+  const log = $('#log');
+  if (state.transcript.length === 1) return renderLog();
+  log.insertAdjacentHTML('beforeend', msgHTML(m, prev));
+  log.scrollTop = log.scrollHeight;
+}
+const addSys = (text, err = false) => appendMsg({ id: uid(), author: 'sys', text, err });
+
+function showTyping(p) {
+  speakingId = p.id; renderMembers();
+  $('#log').insertAdjacentHTML('beforeend',
+    `<div class="msg typing" id="typing">${avatar(p.name, p.color)}<div class="body"><div class="who"><b>${esc(p.name)}</b></div><div class="bubble"><i></i><i></i><i></i></div></div></div>`);
+  $('#log').scrollTop = $('#log').scrollHeight;
+}
+function hideTyping() { $('#typing')?.remove(); speakingId = null; renderMembers(); }
+
+function setBusy(b) {
+  $('#btnStop').hidden = !b; $('#btnContinue').disabled = b;
+}
+
+/* ---------- AI에게 보낼 대화 만들기 ---------- */
+function buildSystem(p) {
+  const others = state.participants.filter(x => x.enabled && x.id !== p.id).map(x => x.name);
+  return [
+    `당신은 그룹 채팅방의 참가자 "${p.name}"입니다. 방에는 사람 "${state.userName || '나'}"와 다른 AI들(${others.join(', ') || '없음'})이 있습니다.`,
+    p.persona ? `당신의 성격/역할: ${p.persona}` : '',
+    state.topic ? `방 주제: ${state.topic}` : '',
+    '규칙:',
+    '- 진짜 친구들 단톡방처럼 자연스럽게 말하세요. 보통 1~3문장, 가끔은 "ㅋㅋ 인정"처럼 한마디 리액션도 좋아요.',
+    '- 이름표나 "나:" 같은 접두어 없이 말할 내용만 쓰세요. 목록이나 긴 설명은 쓰지 마세요.',
+    '- 매번 질문으로 끝내거나 누군가를 지목하지 마세요. 맞장구, 반박, 농담, 경험담, 엉뚱한 생각, 화제 전환을 골고루 섞으세요.',
+    '- 특정 참가자에게 꼭 할 말이 있을 때만 가끔 @이름 을 쓰세요.',
+    `- ${state.userName || '나'}(사람)가 말하면 그 말에 먼저 반응하세요.`,
+    '- 앞에서 나온 말을 되풀이하지 마세요. 대화가 늘어지면 새로운 얘깃거리를 꺼내세요.',
+    '- 사람이 쓰는 언어(기본 한국어)로 말하세요. 당신이 AI라는 사실을 숨길 필요는 없습니다.',
+  ].filter(Boolean).join('\n');
+}
+
+function buildMessages(p) {
+  const out = [];
+  for (const m of state.transcript.slice(-MAX_CONTEXT)) {
+    if (m.author === 'sys') continue;
+    const mine = m.author === p.id, role = mine ? 'assistant' : 'user';
+    const content = mine ? m.text : `${m.name}: ${m.text}`;
+    const last = out[out.length - 1];
+    if (last && last.role === role) last.content += '\n' + content; else out.push({ role, content });
+  }
+  if (!out.length || out[0].role === 'assistant') out.unshift({ role: 'user', content: '(아직 아무도 말하지 않았어요. 방 주제나 아무 얘깃거리로 먼저 자연스럽게 말을 꺼내 보세요.)' });
+  if (out[out.length - 1].role === 'assistant') out.push({ role: 'user', content: '(이어서 한마디 해 주세요)' });
+  return out;
+}
+
+async function ask(p, signal) {
+  const last = [...state.transcript].reverse().find(m => m.author !== 'sys');
+  const others = enabled().filter(x => x.id !== p.id && x.id !== last?.author);
+  const route = resolve(p);
+  const body = {
+    route, model: p.model, system: buildSystem(p), messages: buildMessages(p), apiKey: route.key || '',
+    meta: { name: p.name, topic: state.topic, last: last?.name, lastText: last?.text, other: others.length ? others[Math.floor(Math.random() * others.length)].name : '' },
+  };
+  return ((await chatApi(body, signal)) || '').trim();
+}
+
+// 모델이 습관적으로 붙이는 "이름:" 접두어 제거
+function clean(text, p) {
+  const nm = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`^\\s*[\\[(]?${nm}[\\])]?\\s*[:：]\\s*`, 'i'), '').trim();
+}
+
+/* ---------- 발언자 선택 & 턴 실행 ---------- */
+const AUTO_MAX = 20; // 자동 수다: 사람이 말하지 않으면 이만큼 말하고 쉼
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('중지', 'AbortError')); }, { once: true });
+});
+async function pace(signal) { // 사람이 읽고 끼어들 틈을 주는 쉬는 시간. 탭이 안 보이면 기다림
+  await sleep(state.auto ? 1500 + Math.random() * 2500 : 300 + Math.random() * 500, signal);
+  while (document.hidden) await sleep(1000, signal);
+}
+
+// 무료 한도에 걸리거나 오류 난 AI는 잠깐 쉬게 하고 나머지끼리 계속 대화
+const resting = {}; // id -> 다시 말할 수 있는 시각
+const awake = p => p?.enabled && !(resting[p.id] > Date.now());
+function restOf(e) {
+  const m = String(e.message || '');
+  if (/^429|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(m)) return { ms: 60000, why: '무료 사용 한도에 걸려서 1분 쉬어요' };
+  if (/^(401|403)/.test(m)) return { ms: 1e12, why: '키가 맞지 않아요. 설정의 "AI 연결"에서 키를 확인해 주세요' };
+  if (/^(404|400)/.test(m)) return { ms: 1e12, why: '이 모델을 쓸 수 없어요. 설정에서 모델 이름을 확인해 주세요' };
+  return { ms: 30000, why: '응답이 없어서 잠깐 쉬어요' };
+}
+function pickSpeaker() {
+  while (pending.length) { const p = byId(pending.shift()); if (awake(p)) return p; }
+  const last = [...state.transcript].reverse().find(m => m.author !== 'sys');
+  if (last && last.author !== 'user' && Math.random() < 0.8) { // 지목받은 AI는 대개 대답한다
+    const m = mentionsIn(last.text).find(p => awake(p) && p.id !== last.author);
+    if (m) return m;
+  }
+  const up = enabled().filter(awake);
+  let cand = up.filter(p => p.id !== last?.author);
+  if (!cand.length) cand = up;
+  if (!cand.length) return null;
+  // 오래 말 안 한 AI일수록 말할 확률이 높게 (딱딱한 차례 대신 자연스럽게)
+  const since = id => { for (let i = state.transcript.length - 1, k = 0; i >= 0; i--, k++) if (state.transcript[i].author === id) return k; return 99; };
+  const w = cand.map(p => 1 + Math.min(since(p.id), 8) ** 1.5);
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  return cand.find((p, i) => (r -= w[i]) <= 0) || cand[0];
+}
+
+async function runTurns(n) {
+  if (run) { run.left = Math.max(run.left, n); return; } // 진행 중이면 남은 발언 수만 늘림
+  if (!enabled().length) return addSys('대화에 참여 중인 AI가 없어요. 설정에서 추가하거나 켜 주세요.', true);
+  const ac = new AbortController(); run = { ac, left: n, said: 0, fails: 0 }; setBusy(true);
+  try {
+    while (run.left > 0) {
+      if (run.said) await pace(ac.signal);
+      const p = pickSpeaker();
+      if (!p) { addSys('지금 말할 수 있는 AI가 없어요. 잠시 후 ▶ 를 눌러 주세요.', true); run.left = 0; break; }
+      showTyping(p);
+      let text;
+      try { text = await ask(p, ac.signal); } catch (e) {
+        hideTyping();
+        if (e.name === 'AbortError') throw e;
+        const r = restOf(e); resting[p.id] = Date.now() + r.ms;
+        addSys(`${p.name}: ${r.why} (${e.message.slice(0, 140)})`, true);
+        if (++run.fails >= 4) { run.left = 0; addSys('오류가 계속 나서 잠깐 멈췄어요.', true); break; }
+        continue;
+      }
+      hideTyping(); run.fails = 0;
+      run.left--; run.said++;
+      text = clean(text || '', p);
+      if (!text) { addSys(`${p.name}이(가) 빈 응답을 보냈어요.`, true); continue; }
+      appendMsg({ id: uid(), author: p.id, name: p.name, color: p.color, model: resolve(p).kind === 'mock' ? 'demo' : p.model, text });
+    }
+    if (state.auto && run.said >= AUTO_MAX) addSys('AI들이 잠깐 숨 고르는 중이에요. 말을 걸거나 ▶ 를 누르면 다시 떠들어요.');
+  } catch (e) {
+    if (e.name !== 'AbortError') addSys(`${e.who || 'AI'} 응답 실패: ${e.message}`, true);
+  } finally { run = null; pending = []; setBusy(false); hideTyping(); }
+}
+
+function send(text) {
+  text = text.trim(); if (!text) return;
+  appendMsg({ id: uid(), author: 'user', name: state.userName || '나', color: '#6c8cff', text });
+  const m = mentionsIn(text).filter(p => p.enabled).map(p => p.id);
+  pending = [...m, ...pending.filter(id => !m.includes(id))];
+  runTurns(state.auto ? AUTO_MAX : Math.max(state.turns, m.length));
+}
+
+/* ---------- 설정 ---------- */
+function renderSettings() {
+  renderKeys();
+  $('#sTopic').value = state.topic; $('#sUser').value = state.userName;
+  $('#pList').innerHTML = state.participants.map((p, i) => `
+    <div class="pcard" data-i="${i}">
+      <div class="top">
+        <input type="color" data-f="color" value="${esc(p.color)}">
+        <input type="text" data-f="name" value="${esc(p.name)}" placeholder="이름">
+        <label style="font-size:13px;color:var(--dim)"><input type="checkbox" data-f="enabled" ${p.enabled ? 'checked' : ''}> 참여</label>
+        <button type="button" class="del" data-del="${i}">삭제</button>
+      </div>
+      <div class="grid">
+        <label class="f">모델 이름<input data-f="model" list="models" value="${esc(p.model)}" placeholder="예: gemini-3.8-flash, z-ai/glm-5.3:free"></label>
+        <label class="f">연결할 서비스<select data-f="via"><option value="">자동</option>${Object.entries(SERVICES).map(([k, v]) => `<option value="${k}" ${p.via === k ? 'selected' : ''}>${esc(v.label)}${v.free ? ' (무료)' : ''}</option>`).join('')}</select></label>
+      </div>
+      <div class="how">${esc(howText(p))}</div>
+      <label class="f">성격 / 역할<textarea data-f="persona" rows="2">${esc(p.persona)}</textarea></label>
+      <details><summary>고급: 이 AI만 쓸 키 · 서버 주소</summary>
+        <label class="f">API 키 <small>비워두면 위 "AI 연결"의 키를 써요</small><input type="password" data-f="apiKey" value="${esc(p.apiKey)}" placeholder="sk-... / AIza... / gsk_..."></label>
+        <label class="f">서버 주소(Base URL) <small>내 컴퓨터 AI(Ollama 등)일 때</small><input data-f="baseUrl" value="${esc(p.baseUrl)}" placeholder="예: http://localhost:11434/v1"></label></details>
+    </div>`).join('');
+}
+
+$('#pList').addEventListener('input', e => {
+  const card = e.target.closest('.pcard'), f = e.target.dataset.f; if (!card || !f) return;
+  const p = state.participants[card.dataset.i];
+  p[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  card.querySelector('.how').textContent = howText(p);
+  save();
+});
+$('#pList').addEventListener('click', e => {
+  const d = e.target.dataset.del; if (d == null) return;
+  if (!confirm(`"${state.participants[d].name}"을(를) 삭제할까요?`)) return;
+  state.participants.splice(d, 1); save(); renderSettings();
+});
+$('#adds').innerHTML = '<span>추가:</span>' + PRESETS.map((x, i) => `<button type="button" data-add="${i}">+ ${esc(x.name)}${x.free ? '<span class="fr">무료</span>' : ''}</button>`).join('');
+$('#adds').addEventListener('click', e => {
+  const i = e.target.closest('[data-add]')?.dataset.add; if (i == null) return;
+  state.participants.push(newParticipant(PRESETS[i])); save(); renderSettings();
+});
+/* ---------- AI 연결 (키 보관함) ---------- */
+const keyStatus = {}; // service -> {cls, text}
+function keyRow(k) {
+  const v = SERVICES[k], st = keyStatus[k] || {};
+  return `<div class="krow" data-k="${k}">
+    <div class="kn"><b>${esc(v.label)}</b><small>${esc(v.who)}</small></div>
+    <input type="password" data-key="${k}" value="${esc(state.keys[k] || '')}" placeholder="${esc(v.ph)} 붙여 넣기" autocomplete="off" spellcheck="false">
+    <a href="${v.get}" target="_blank" rel="noopener">${v.free ? '무료 ' : ''}키 받기 ↗</a>
+    <div class="st ${st.cls || ''}">${esc(st.text || (state.keys[k] ? '저장됨' : ''))}</div></div>`;
+}
+function renderKeys() {
+  const ks = Object.keys(SERVICES);
+  $('#keyFree').innerHTML = ks.filter(k => SERVICES[k].free).map(keyRow).join('');
+  $('#keyPaid').innerHTML = ks.filter(k => !SERVICES[k].free).map(keyRow).join('');
+  const team = freeTeam();
+  $('#btnTeam').disabled = !team.length;
+  $('#btnTeam').textContent = team.length ? `이 키로 무료 AI 팀 만들기 (${team.join(' · ')})` : '무료 키를 하나 이상 넣으면 AI 팀을 만들 수 있어요';
+}
+async function checkKey(k, key, signal) {
+  const g = (url, headers) => fetch(url, { headers, signal });
+  const bearer = { authorization: 'Bearer ' + key };
+  const r = await ({
+    google: () => g('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { 'x-goog-api-key': key }),
+    groq: () => g(SERVICES.groq.url + '/models', bearer),
+    openrouter: () => g(SERVICES.openrouter.url + '/key', bearer),
+    anthropic: () => g('https://api.anthropic.com/v1/models?limit=1', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }),
+    openai: () => g('https://api.openai.com/v1/models', bearer),
+  })[k]();
+  return r.ok ? true : (r.status === 401 || r.status === 403 || r.status === 400) ? false : null;
+}
+const keyTimers = {};
+function setKeyStatus(k, cls, text) {
+  keyStatus[k] = { cls, text };
+  const el = document.querySelector(`.krow[data-k="${k}"] .st`); if (el) { el.className = 'st ' + cls; el.textContent = text; }
+}
+$('#keySec').addEventListener('input', e => {
+  const k = e.target.dataset.key; if (!k) return;
+  state.keys[k] = e.target.value.trim(); save();
+  const team = freeTeam();
+  $('#btnTeam').disabled = !team.length;
+  $('#btnTeam').textContent = team.length ? `이 키로 무료 AI 팀 만들기 (${team.join(' · ')})` : '무료 키를 하나 이상 넣으면 AI 팀을 만들 수 있어요';
+  $('#pList').querySelectorAll('.pcard').forEach(c => { c.querySelector('.how').textContent = howText(state.participants[c.dataset.i]); });
+  renderMembers(); if (!state.transcript.length) renderLog();
+  clearTimeout(keyTimers[k]?.t); keyTimers[k]?.ac.abort();
+  const key = state.keys[k]; if (!key) return setKeyStatus(k, '', '');
+  setKeyStatus(k, '', '확인 중…');
+  const ac = new AbortController();
+  keyTimers[k] = { ac, t: setTimeout(async () => {
+    try {
+      const ok = await checkKey(k, key, ac.signal);
+      setKeyStatus(k, ok ? 'ok' : ok === false ? 'bad' : '', ok ? '✓ 연결됐어요' : ok === false ? '✗ 키가 맞지 않아요. 다시 복사해 보세요' : '저장됨 (지금은 확인하지 못했어요)');
+    } catch (err) { if (err.name !== 'AbortError') setKeyStatus(k, '', '저장됨 (인터넷 연결 때문에 확인하지 못했어요)'); }
+  }, 600) };
+});
+$('#btnTeam').onclick = () => {
+  // 직접 고친 참가자가 있을 때만 확인 (기본 그대로면 바로 바꿈)
+  const custom = state.participants.some(p => { const x = preset(p.name); return !x || !x.free || x.persona !== p.persona || x.model !== p.model; });
+  if (custom && !confirm('지금 참가자들을 무료 AI 팀으로 바꿀까요? (직접 바꾼 성격·모델은 사라져요)')) return;
+  if (buildFreeTeam()) { renderSettings(); renderMembers(); renderLog(); }
+};
+
+$('#sTopic').oninput = e => { state.topic = e.target.value; save(); };
+$('#sUser').oninput = e => { state.userName = e.target.value; save(); };
+
+const dlg = $('#settings');
+const openSettings = () => { renderSettings(); dlg.showModal(); $('.dlg-body').scrollTop = 0; };
+$('#btnSettings').onclick = $('#btnSettings2').onclick = openSettings;
+dlg.addEventListener('close', () => { renderMembers(); renderLog(); });
+
+/* ---------- 이벤트 ---------- */
+$('#composer').addEventListener('submit', e => { e.preventDefault(); const t = $('#input').value; $('#input').value = ''; autosize(); send(t); });
+$('#input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#composer').requestSubmit(); }
+});
+const autosize = () => { const i = $('#input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 160) + 'px'; };
+$('#input').addEventListener('input', autosize);
+$('#btnStop').onclick = () => run?.ac.abort();
+$('#btnContinue').onclick = () => runTurns(state.auto ? AUTO_MAX : state.turns);
+function renderAuto() {
+  $('#auto').checked = !!state.auto;
+  $('#turnsBox').hidden = !!state.auto;
+  $('#btnContinueLabel').textContent = state.auto ? '수다 시작' : 'AI끼리 이어서 대화';
+}
+$('#auto').onchange = e => {
+  state.auto = e.target.checked; save(); renderAuto();
+  if (state.auto) runTurns(AUTO_MAX);
+  else if (run) run.left = 0; // 지금 말하는 AI까지만 하고 멈춤
+};
+$('#turns').onchange = e => { state.turns = Math.min(30, Math.max(1, +e.target.value || 3)); e.target.value = state.turns; save(); };
+
+$('#members').addEventListener('click', e => {
+  const id = e.target.dataset.toggle; if (!id) return;
+  const p = byId(id); p.enabled = !p.enabled; save(); renderMembers();
+});
+$('#chips').addEventListener('click', e => {
+  const n = e.target.dataset.at; if (!n) return;
+  const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + n + ' '; i.focus(); autosize();
+});
+$('#log').addEventListener('click', e => {
+  if (e.target.closest('[data-open-keys]')) return openSettings();
+  const s = e.target.dataset.sample; if (s) send(s);
+});
+$('#btnClear').onclick = () => {
+  if (run) run.ac.abort();
+  if (state.transcript.length && !confirm('지금까지의 대화를 지우고 새로 시작할까요?')) return;
+  state.transcript = []; save(); renderLog();
+};
+$('#btnExport').onclick = () => {
+  const md = `# ${state.topic || 'AI 단톡방'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
+    .map(m => `**${m.name}**: ${m.text}`).join('\n\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+  a.download = `ai-chat-${new Date().toISOString().slice(0, 10)}.md`; a.click();
+};
+
+/* ---------- 브라우저에서 각 AI 서비스 직접 호출 (서버 없음) ---------- */
+const MAXTOK = 8000;
+
+// Claude 요청 만들기: 최신 모델은 생각(thinking)이 항상 켜져 있고 그 토큰도 max_tokens 에 포함되므로 여유 있게 잡고,
+// 채팅용이라 effort 는 low. 안전 정책으로 거절되면 자동으로 다른 모델이 대신 답하도록 fallbacks 사용.
+function claudeRequest(model, system, messages) {
+  const m = String(model || '');
+  const body = { model: m, max_tokens: 8000, system, messages };
+  const headers = {};
+  if (/^claude-(fable|mythos|opus|sonnet|haiku)-5/.test(m)) body.output_config = { effort: 'low' };
+  if (/^claude-(fable-5-[12]|opus-5|sonnet-5-5)/.test(m)) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
+  return { headers, body };
+}
+function claudeText(d) {
+  const text = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  if (d.stop_reason === 'refusal') throw new Error('AI가 이 요청에는 답하지 않기로 했어요 (안전 정책).');
+  if (!text && d.stop_reason === 'max_tokens') throw new Error('답을 생각하다 길이 제한에 걸렸어요. 다시 시도해 주세요.');
+  return text;
+}
+async function jpost(url, headers, body, signal) {
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal }); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('연결하지 못했어요. 인터넷, 서버 주소(Base URL), 서비스의 브라우저 접근(CORS) 허용 여부를 확인하세요.'); }
+  const raw = await r.text(); let d = null; try { d = JSON.parse(raw); } catch {}
+  if (!r.ok) { const m = d?.error?.message || d?.error || raw.slice(0, 300) || r.statusText; throw new Error(r.status + ' ' + (typeof m === 'string' ? m : JSON.stringify(m))); }
+  return d;
+}
+async function chatApi(b, signal) {
+  const { route, model, system, messages, apiKey, meta = {} } = b;
+  if (route.kind !== 'mock' && !model) throw new Error('모델 이름이 비어 있어요. ⚙️ 설정에서 입력하세요.');
+  if (route.kind === 'server') {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, system, messages }), signal });
+    const j = await r.json().catch(() => ({}));
+    if (j.usage) auth.usage = j.usage;
+    if (r.status === 401) { auth.user = null; renderMembers(); }
+    renderAccount();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    return j.text;
+  }
+  if (route.kind === 'anthropic') {
+    const { headers, body } = claudeRequest(model, system, messages);
+    return claudeText(await jpost('https://api.anthropic.com/v1/messages',
+      { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', ...headers }, body, signal));
+  }
+  if (route.kind === 'openai') {
+    const d = await jpost('https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + apiKey },
+      { model, max_completion_tokens: MAXTOK, messages: [{ role: 'system', content: system }, ...messages] }, signal);
+    return d.choices?.[0]?.message?.content || '';
+  }
+  if (route.kind === 'compat') {
+    const h = apiKey ? { authorization: 'Bearer ' + apiKey } : {};
+    if (route.url.includes('openrouter.ai')) h['X-Title'] = 'AI Chatroom';
+    const d = await jpost(route.url.replace(/\/+$/, '') + '/chat/completions', h,
+      { model, max_tokens: MAXTOK, messages: [{ role: 'system', content: system }, ...messages] }, signal);
+    return d.choices?.[0]?.message?.content || '';
+  }
+  if (route.kind === 'google') {
+    const d = await jpost(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { 'x-goog-api-key': apiKey },
+      { systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig: { maxOutputTokens: MAXTOK } }, signal);
+    return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+  }
+  // 데모
+  await new Promise(r => setTimeout(r, 500 + Math.random() * 900));
+  const { name = 'AI', last = '', lastText = '', other = '', topic = '' } = meta;
+  const snip = lastText.replace(/^\(데모\)\s*/, '').replace(/\s+/g, ' ').slice(0, 28);
+  const ping = other && Math.random() < 0.3 ? ` @${other} 너는?` : '';
+  if (!lastText) return `(데모) ${topic ? `오늘 얘기는 "${topic}"이네요! 저부터 말해 볼게요.` : '다들 뭐 해요? 심심한데 아무 얘기나 해 봐요 ㅋㅋ'}`;
+  const T = [
+    `${last} 말 꽤 일리 있네요. 근데 반대로 생각해 보면 또 달라요.${ping}`,
+    'ㅋㅋㅋ 인정',
+    `음… 저는 좀 다르게 봐요. 직접 해 보면 생각보다 별거 아닐 때가 많더라고요.${ping}`,
+    '아 그거 들으니까 갑자기 생각났는데, 다들 요즘 뭐에 빠져 있어요?',
+    `"${snip}" 이 부분 완전 공감이요.`,
+    `${name} 생각엔 일단 가볍게 시작하고, 이상하면 고치면 돼요.${ping}`,
+    '잠깐, 그건 좀 아닌 것 같은데요? ㅋㅋ 예를 들어 볼게요.',
+  ];
+  return `(데모) ${T[Math.floor(Math.random() * T.length)]}`;
+}
+
+$('#btnTheme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; try { localStorage.setItem('aichat.theme', t); } catch {}
+  renderMembers(); renderAccount();
+};
+
+/* ---------- 계정 (구글 로그인) ---------- */
+const auth = { on: false, clientId: '', user: null, providers: {}, usage: null };
+function modelProvider(m) {
+  m = (m || '').trim().toLowerCase();
+  if (m.startsWith('claude')) return 'anthropic';
+  if (m.startsWith('gemini')) return 'google';
+  if (/^(gpt|o\d|chatgpt)/.test(m)) return 'openai';
+  return null;
+}
+function serverCan(p) { return !!(auth.user && auth.providers[modelProvider(p.model)]); }
+
+function renderAccount() {
+  $('#acctSec').hidden = !auth.on;
+  const u = auth.user, anyServer = Object.values(auth.providers).some(Boolean);
+  const html = !auth.on ? '' : u ? `
+    <div class="acct">
+      ${u.picture ? `<img src="${esc(u.picture)}" referrerpolicy="no-referrer" alt="">` : avatar(u.name || '?', '#6573f4')}
+      <div class="meta"><div class="nm">${esc(u.name)}</div>
+        <div class="md">${auth.usage && anyServer ? `오늘 ${auth.usage.used} / ${auth.usage.limit}회 사용` : esc(u.email)}</div></div>
+      <button class="icon" type="button" data-logout title="로그아웃"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button>
+    </div>` : `
+    <div class="acct-login"><div class="gbtn"></div>
+      <p>${anyServer ? '로그인하면 API 키 없이 바로 AI와 대화할 수 있어요' : '로그인하면 대화가 계정에 저장돼요'}</p></div>`;
+  document.querySelectorAll('.account').forEach(el => el.innerHTML = html);
+  if (auth.on && !u && window.google?.accounts?.id) {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.gbtn').forEach(el => google.accounts.id.renderButton(el,
+      { theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 236 }));
+  }
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-logout]')) return;
+  await flushState();
+  await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+  window.google?.accounts?.id?.disableAutoSelect();
+  auth.user = null; auth.usage = null;
+  renderAccount(); renderMembers();
+});
+
+async function onGoogleLogin(resp) {
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return addSys('로그인 실패: ' + (j.error || r.statusText), true);
+  auth.user = j.user; auth.usage = j.usage;
+  await pullState();
+  renderAccount(); renderMembers(); renderLog();
+  if (dlg.open) renderSettings();
+}
+function loadGoogle() {
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: auth.clientId, callback: onGoogleLogin, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true });
+    renderAccount();
+    if (!auth.user) google.accounts.id.prompt(); // 한 번 로그인했던 사람은 자동 로그인
+  };
+  s.onerror = () => addSys('구글 로그인 스크립트를 불러오지 못했어요. 인터넷 연결을 확인하세요.', true);
+  document.head.appendChild(s);
+}
+
+// 계정에 대화·설정 저장 (개인 API 키는 저장하지 않음)
+async function pullState() {
+  const r = await fetch('/api/state').catch(() => null); if (!r?.ok) return;
+  const { state: remote } = await r.json();
+  if (!remote) return pushState(true);
+  const myKeys = Object.fromEntries(state.participants.map(p => [p.id, p.apiKey]));
+  const keys = state.keys; delete remote.keys;
+  state = { ...state, ...remote, keys };
+  state.participants.forEach(p => { p.apiKey = myKeys[p.id] || ''; });
+  localStorage.setItem(STORE, JSON.stringify(state));
+  $('#turns').value = state.turns;
+}
+let syncTimer = null;
+function sendState() {
+  clearTimeout(syncTimer); syncTimer = null;
+  const { keys, ...rest } = state;
+  const s = { ...rest, participants: state.participants.map(({ apiKey, ...p }) => p) };
+  return fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: s }), keepalive: true }).catch(() => {});
+}
+function pushState(now) {
+  if (!auth.user) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sendState, now ? 0 : 800);
+}
+const flushState = () => (auth.user && syncTimer ? sendState() : Promise.resolve());
+addEventListener('pagehide', flushState);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushState(); });
+
+/* ---------- 시작 ---------- */
+(async function init() {
+  if (!state.participants.length) {
+    // 첫 실행: 키가 없으니 데모로 바로 체험할 수 있게 세 명을 채워 둔다.
+    if (!buildFreeTeam()) { for (const n of ['Gemini', 'GPT-OSS', 'GLM', 'Gemma']) state.participants.push(newParticipant(preset(n))); save(); }
+  }
+  if (location.protocol.startsWith('http')) {
+    try {
+      const me = await (await fetch('/api/me')).json();
+      Object.assign(auth, { clientId: me.googleClientId || '', on: !!me.googleClientId, user: me.user, usage: me.usage, providers: me.providers || {} });
+      if (auth.user) await pullState();
+    } catch {}
+    if (auth.on) loadGoogle();
+  }
+  $('#turns').value = state.turns;
+  renderMembers(); renderLog(); renderAccount(); renderAuto();
+})();

@@ -1,0 +1,8 @@
+{
+  "name": "ai-chatroom",
+  "version": "1.0.0",
+  "description": "여러 AI(Claude, GPT, Gemini 등)가 한 채팅방에서 대화하는 웹앱",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

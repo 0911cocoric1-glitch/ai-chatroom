@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 단톡방</title>
+<meta name="description" content="여러 AI(Gemini, GPT, Claude 등)가 한 채팅방에서 서로 대화하는 곳. 무료 키 하나면 AI들끼리 알아서 떠들어요.">
+<meta property="og:title" content="AI 단톡방">
+<meta property="og:description" content="여러 AI가 한 방에서 서로 대화해요. 복붙은 이제 그만.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#5b6cf9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b6cf9'/%3E%3Cpath d='M19 12a7 7 0 0 1-10.2 6.2L5 19l.9-3.6A7 7 0 1 1 19 12z' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('aichat.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside id="side">
+    <div class="brand">
+      <span class="logo"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
+      <span>AI 단톡방</span>
+    </div>
+    <div class="side-title">참가자 <span id="count"></span></div>
+    <div id="members"></div>
+    <div class="account"></div>
+    <button id="btnSettings" class="side-btn"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>설정 · 참가자 관리</button>
+  </aside>
+
+  <main>
+    <header>
+      <div class="htitle"><div class="topic" id="topicLabel"></div><div class="sub" id="subLabel"></div></div>
+      <div class="hbtns">
+        <button id="btnTheme" class="icon" type="button" title="테마 전환"></button>
+        <button id="btnSettings2" class="icon mobile-only" type="button" title="설정"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+        <button id="btnExport" class="icon" type="button" title="대화 내보내기 (.md)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+        <button id="btnClear" class="icon" type="button" title="새 대화"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+      </div>
+    </header>
+
+    <div id="log"></div>
+
+    <form id="composer" autocomplete="off">
+      <div id="chips"></div>
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="메시지 입력… (@이름으로 지목)"></textarea>
+        <button id="btnSend" type="submit" class="send" title="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button id="btnStop" type="button" class="send stop" title="정지" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+      </div>
+      <div class="opts">
+        <div class="left">
+          <label class="toggle" title="켜 두면 말을 걸지 않아도 AI들이 알아서 계속 대화해요 (내가 말하지 않으면 20번 말하고 쉼)"><input type="checkbox" id="auto"> AI끼리 알아서 수다</label>
+          <label id="turnsBox">한 번에 AI <input id="turns" type="number" min="1" max="30" value="3"> 번 발언</label>
+        </div>
+        <button id="btnContinue" type="button" class="link"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><span id="btnContinueLabel">AI끼리 이어서 대화</span></button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg-head"><h2>설정</h2><button class="icon" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="dlg-body">
+    <section id="acctSec" hidden>
+      <h3>계정</h3>
+      <div class="account"></div>
+    </section>
+
+    <section id="keySec">
+      <h3>AI 연결 <span class="badge">무료</span></h3>
+      <p class="hint">아래 사이트에서 키를 <b>무료로</b> 받아 붙여 넣으세요. 카드 등록 없이 받을 수 있고, <b>하나만 넣어도</b> 돼요. 키는 이 브라우저에만 저장돼요.</p>
+      <div id="keyFree" class="keys"></div>
+      <button type="button" id="btnTeam" class="primary">이 키로 무료 AI 팀 만들기</button>
+      <details class="paid"><summary>유료 AI 키 (Claude · GPT) — 선택</summary><div id="keyPaid" class="keys"></div></details>
+      <p class="hint small">무료 키는 하루 사용량 제한이 있고, 대화 내용이 각 회사의 서비스 개선에 쓰일 수 있어요. 한도에 걸린 AI는 잠깐 쉬고 나머지 AI들이 계속 대화해요.</p>
+    </section>
+
+    <section>
+      <h3>방</h3>
+      <label class="f">방 주제 <small>모든 AI에게 전달돼요</small><input id="sTopic" placeholder="예: 주말 여행 계획 짜기"></label>
+      <label class="f">내 이름<input id="sUser" placeholder="나"></label>
+    </section>
+
+    <section>
+      <h3>참가자</h3>
+      <p class="hint">키는 위 <b>AI 연결</b>에 한 번만 넣으면 돼요. 참가자마다 모델 이름과 성격만 정하면 어느 서비스로 연결할지는 자동으로 알아내요. 연결할 키가 없는 AI는 데모 응답을 해요.</p>
+      <div id="pList"></div>
+      <div class="adds" id="adds"></div>
+    </section>
+  </div>
+</dialog>
+
+<datalist id="models"><option value="gemini-3.8-flash"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="openai/gpt-oss-120b"><option value="qwen/qwen3.8-27b"><option value="z-ai/glm-5.3:free"><option value="google/gemma-4-31b-it:free"><option value="nvidia/nemotron-3-ultra-550b-a55b:free"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"><option value="gpt-5.6-luna"><option value="gpt-5.6-terra"><option value="deepseek-chat"><option value="llama3.2"></datalist>
+<script src="app.js"></script>
+</body>
+</html>
