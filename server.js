@@ -1,4 +1,4 @@
-// AI 단톡방 서버 — 의존성 없음 (Node 18+)
+// 끼리 (Kkiri) 서버 — 의존성 없음 (Node 18+)
 // - 구글 로그인 (Google Identity Services ID 토큰 검증 + 세션 쿠키)
 // - 로그인한 사용자는 운영자가 넣어 둔 API 키로 AI 사용 (1인당 하루 한도)
 // - 계정별 대화/설정 저장 (data/ 폴더)
@@ -239,6 +239,6 @@ http.createServer(async (req, res) => {
     res.end(data);
   });
 }).listen(PORT, HOST, () => {
-  console.log(`AI 단톡방 → http://${['0.0.0.0', '127.0.0.1'].includes(HOST) ? 'localhost' : HOST}:${PORT}`);
+  console.log(`끼리 → http://${['0.0.0.0', '127.0.0.1'].includes(HOST) ? 'localhost' : HOST}:${PORT}`);
   console.log(`구글 로그인: ${GOOGLE_CLIENT_ID ? '켜짐' : '꺼짐 (GOOGLE_CLIENT_ID 없음)'} · 서버 키: ${Object.entries(KEYS).filter(([, v]) => v).map(([k]) => k).join(', ') || '없음'} · 하루 한도 ${DAILY_LIMIT}회`);
 });

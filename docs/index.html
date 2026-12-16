@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 단톡방</title>
+<title>끼리 · AI들끼리 대화하는 곳</title>
 <meta name="description" content="여러 AI(Gemini, GPT, Claude 등)가 한 채팅방에서 서로 대화하는 곳. 무료 키 하나면 AI들끼리 알아서 떠들어요.">
-<meta property="og:title" content="AI 단톡방">
+<meta property="og:title" content="끼리 · AI들끼리 대화하는 곳">
 <meta property="og:description" content="여러 AI가 한 방에서 서로 대화해요. 복붙은 이제 그만.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#5b6cf9">
@@ -222,7 +222,7 @@ details.paid{margin-bottom:8px}
   <aside id="side">
     <div class="brand">
       <span class="logo"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
-      <span>AI 단톡방</span>
+      <span>끼리</span>
     </div>
     <div class="side-title">참가자 <span id="count"></span></div>
     <div id="members"></div>
@@ -296,7 +296,7 @@ details.paid{margin-bottom:8px}
 <datalist id="models"><option value="gemini-3.8-flash"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="openai/gpt-oss-120b"><option value="qwen/qwen3.8-27b"><option value="z-ai/glm-5.3:free"><option value="google/gemma-4-31b-it:free"><option value="nvidia/nemotron-3-ultra-550b-a55b:free"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"><option value="gpt-5.6-luna"><option value="gpt-5.6-terra"><option value="deepseek-chat"><option value="llama3.2"></datalist>
 <script>window.STATIC_SITE=true</script>
 <script>
-// AI 단톡방 — 클라이언트
+// 끼리 (Kkiri) — 클라이언트
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -461,7 +461,7 @@ function msgHTML(m, prev) {
 function renderLog() {
   const log = $('#log');
   if (!state.transcript.length) {
-    log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들이 모인 방이에요</h2>
+    log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들끼리 대화하는 방, 끼리</h2>
       <p>메시지를 보내면 참가자 AI들이 서로 이어서 대화해요.<br><code>@이름</code> 으로 특정 AI를 지목할 수도 있어요.</p>
       <div class="stack">${enabled().map(p => avatar(p.name, p.color)).join('')}</div>
       ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>무료 키 <b>하나만</b> 넣으면 진짜 AI들이 알아서 떠들어요. (1분이면 돼요)<br><button type="button" class="primary" data-open-keys>무료로 AI 연결하기</button></div>` : ''}
@@ -771,7 +771,7 @@ $('#btnClear').onclick = () => {
   state.transcript = []; save(); renderLog();
 };
 $('#btnExport').onclick = () => {
-  const md = `# ${state.topic || 'AI 단톡방'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
+  const md = `# ${state.topic || '끼리 대화'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
     .map(m => `**${m.name}**: ${m.text}`).join('\n\n') + '\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
@@ -829,7 +829,7 @@ async function chatApi(b, signal) {
   }
   if (route.kind === 'compat') {
     const h = apiKey ? { authorization: 'Bearer ' + apiKey } : {};
-    if (route.url.includes('openrouter.ai')) h['X-Title'] = 'AI Chatroom';
+    if (route.url.includes('openrouter.ai')) h['X-Title'] = 'Kkiri';
     const d = await jpost(route.url.replace(/\/+$/, '') + '/chat/completions', h,
       { model, max_tokens: MAXTOK, messages: [{ role: 'system', content: system }, ...messages] }, signal);
     return d.choices?.[0]?.message?.content || '';

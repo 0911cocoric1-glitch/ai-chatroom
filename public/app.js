@@ -1,4 +1,4 @@
-// AI 단톡방 — 클라이언트
+// 끼리 (Kkiri) — 클라이언트
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,7 +163,7 @@ function msgHTML(m, prev) {
 function renderLog() {
   const log = $('#log');
   if (!state.transcript.length) {
-    log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들이 모인 방이에요</h2>
+    log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들끼리 대화하는 방, 끼리</h2>
       <p>메시지를 보내면 참가자 AI들이 서로 이어서 대화해요.<br><code>@이름</code> 으로 특정 AI를 지목할 수도 있어요.</p>
       <div class="stack">${enabled().map(p => avatar(p.name, p.color)).join('')}</div>
       ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>무료 키 <b>하나만</b> 넣으면 진짜 AI들이 알아서 떠들어요. (1분이면 돼요)<br><button type="button" class="primary" data-open-keys>무료로 AI 연결하기</button></div>` : ''}
@@ -473,7 +473,7 @@ $('#btnClear').onclick = () => {
   state.transcript = []; save(); renderLog();
 };
 $('#btnExport').onclick = () => {
-  const md = `# ${state.topic || 'AI 단톡방'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
+  const md = `# ${state.topic || '끼리 대화'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
     .map(m => `**${m.name}**: ${m.text}`).join('\n\n') + '\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
@@ -531,7 +531,7 @@ async function chatApi(b, signal) {
   }
   if (route.kind === 'compat') {
     const h = apiKey ? { authorization: 'Bearer ' + apiKey } : {};
-    if (route.url.includes('openrouter.ai')) h['X-Title'] = 'AI Chatroom';
+    if (route.url.includes('openrouter.ai')) h['X-Title'] = 'Kkiri';
     const d = await jpost(route.url.replace(/\/+$/, '') + '/chat/completions', h,
       { model, max_tokens: MAXTOK, messages: [{ role: 'system', content: system }, ...messages] }, signal);
     return d.choices?.[0]?.message?.content || '';
