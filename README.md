@@ -9,6 +9,7 @@
 - 설정 → **AI 연결**에 무료 키(Google AI Studio · Groq · OpenRouter 중 하나)만 넣으면 AI들끼리 알아서 대화해요.
 - 키는 방문자 브라우저에만 저장되고 이 사이트 서버로 보내지 않아요 (사이트는 정적 파일이라 서버가 없음).
 - 사이트 파일은 `docs/index.html` 하나예요. `public/` 을 고친 뒤 `python3 build.py` 를 실행하면 다시 만들어져요.
+- `main` 에 `docs/` 가 바뀌어 올라가면 GitHub Actions 가 `gh-pages` 브랜치로 복사해서 사이트가 1~2분 안에 자동으로 바뀌어요.
 
 아래는 구글 로그인 · 운영자 키 · 하루 한도가 있는 **서버 버전**(`server.js`) 설명이에요.
 
