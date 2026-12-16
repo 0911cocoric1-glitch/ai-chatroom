@@ -321,6 +321,25 @@ details.paid{margin-bottom:8px}
 #topicLabel{cursor:pointer}
 #topicLabel:hover{color:var(--accent)}
 
+/* ───── 브라우저 안 AI ───── */
+.quick.local{border-color:color-mix(in srgb,#10a37f 40%,var(--line));background:color-mix(in srgb,#10a37f 6%,transparent)}
+.quick.local>b{display:block;font-size:14px;margin-bottom:4px}
+.lnote{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+.lnote.bad{color:var(--bad);margin-bottom:0}
+.lmodels{display:grid;gap:6px;margin-bottom:10px}
+.lm{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 11px;cursor:pointer;background:var(--panel)}
+.lm.on{border-color:#10a37f;box-shadow:0 0 0 1px #10a37f inset}
+.lm input{margin-top:4px;accent-color:#10a37f}
+.lm span{font-size:13px;color:var(--text)}
+.lm i{font-style:normal;color:var(--ok);font-size:12px;font-weight:700}
+.lm small{display:block;color:var(--dim);font-size:12px}
+.quick.local .primary{background:#10a37f;margin:0}
+.lbar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:4px 0 6px}
+.lbar i{display:block;height:100%;background:linear-gradient(90deg,#10a37f,#34d399);border-radius:99px;transition:width .3s}
+.cta [data-local-start]{margin:0;background:none;border:1px solid #10a37f;color:#10a37f;border-radius:12px;font-weight:700}
+#localBar{margin:0 auto 8px;max-width:520px;width:100%;font-size:12.5px;color:var(--dim);text-align:center}
+#localBar .lbar{margin:0 0 4px}
+
 </style>
 </head>
 <body>
@@ -403,6 +422,7 @@ details.paid{margin-bottom:8px}
       <h3>AI 연결 <span class="badge">무료</span></h3>
       <p class="hint">아래 사이트에서 키를 <b>무료로</b> 받아 붙여 넣으세요. 카드 등록 없이 받을 수 있고, <b>하나만 넣어도</b> 돼요. 키는 이 브라우저에만 저장돼요.</p>
       <div id="orQuick" class="quick"></div>
+      <div id="localQuick" class="quick local"></div>
       <div id="keyFree" class="keys"></div>
       <button type="button" id="btnTeam" class="primary">이 키로 무료 AI 팀 만들기</button>
       <details class="paid"><summary>유료 AI 키 (Claude · GPT) — 선택</summary><div id="keyPaid" class="keys"></div></details>
@@ -478,6 +498,7 @@ function serviceOf(p) {
 }
 // 키·모델 이름·주소만 보고 어느 서비스인지 자동 판별
 function resolve(p) {
+  if (p.via === 'browser') return { kind: 'webllm' };
   const key = (p.apiKey || '').trim(), url = (p.baseUrl || '').trim(), m = (p.model || '').trim().toLowerCase();
   if (url) return { kind: 'compat', url, key };
   if (key) {
@@ -496,6 +517,7 @@ function resolve(p) {
 }
 function howText(p) {
   const r = resolve(p);
+  if (r.kind === 'webllm') return local.support && !local.support.ok ? local.support.why : `이 브라우저 안에서 돌아가요 · 무료 · 키 필요 없음${localCachedText(p.model)}`;
   if (r.service && r.kind !== 'mock') return `${SERVICES[r.service].label} 키로 연결돼요${SERVICES[r.service].free ? ' · 무료' : ''}`;
   if (r.kind === 'mock') return r.service ? `${SERVICES[r.service].label} 키가 없어서 데모 응답을 해요 (위 "AI 연결"에 키를 넣으면 진짜로 말해요)` : '키가 없어서 데모 응답을 해요';
   return { server: '로그인 계정으로 연결돼요 · 키 필요 없음', anthropic: 'Claude(Anthropic)에 연결돼요', google: 'Gemini(Google)에 연결돼요',
@@ -623,7 +645,7 @@ function renderLog() {
     log.innerHTML = `<div class="empty"><div class="big">${ICON.chat}</div><h2>AI들끼리 대화하는 방, 끼리</h2>
       <p>메시지를 보내면 참가자 AI들이 서로 이어서 대화해요.<br><code>@이름</code> 으로 특정 AI를 지목할 수도 있어요.</p>
       <div class="stack">${enabled().map(p => avatar(p.name, p.color)).join('')}</div>
-      ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>버튼 한 번이면 진짜 AI들이 알아서 떠들어요. <b>무료</b>예요.<br><button type="button" class="primary" data-or-connect>🔗 버튼 한 번으로 무료 연결</button><span class="sub2">OpenRouter 로그인 → "허용"만 누르면 끝 · <button type="button" data-open-keys>다른 방법(키 직접 넣기)</button></span></div>` : ''}
+      ${enabled().length && enabled().every(p => resolve(p).kind === 'mock') ? `<div class="cta">지금은 <b>데모</b>라 AI들이 정해진 말만 해요.<br>버튼 한 번이면 진짜 AI들이 알아서 떠들어요. <b>무료</b>예요.<br><button type="button" class="primary" data-or-connect>🔗 버튼 한 번으로 무료 연결</button><span class="sub2">OpenRouter 로그인 → "허용"만 누르면 끝 · <button type="button" data-open-keys>다른 방법(키 직접 넣기)</button></span>${localCta()}</div>` : ''}
       <div class="ex">${SAMPLES.map(s => `<button type="button" data-sample="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
     return;
   }
@@ -675,6 +697,14 @@ function buildSystem(p) {
   ].filter(Boolean).join('\n');
 }
 const FILES_BUDGET = 24000; // AI에게 보여 줄 파일 내용 최대 글자 수
+function filesShown(budget) {
+  return Object.keys(state.files).map(n => {
+    const c = state.files[n], meta = state.fileMeta[n];
+    const part = c.length <= budget ? c : c.slice(0, Math.max(0, budget)) + '\n…(너무 길어서 여기까지만 보여요)';
+    budget -= part.length;
+    return `--- ${n}${meta?.by ? ` (마지막 수정: ${meta.by})` : ''} ---\n${part}`;
+  });
+}
 function buildRules() {
   const names = Object.keys(state.files);
   let budget = FILES_BUDGET;
@@ -701,12 +731,13 @@ function buildRules() {
   ].join('\n');
 }
 
-function buildMessages(p) {
+function buildMessages(p, clip = 0) {
   const out = [];
   for (const m of state.transcript.slice(-MAX_CONTEXT)) {
     if (m.author === 'sys') continue;
     const mine = m.author === p.id, role = mine ? 'assistant' : 'user';
-    const t = m.text.replace(/\[\[file:([^\]\s]+)\]\]/g, '($1 파일을 저장함)');
+    let t = m.text.replace(/\[\[file:([^\]\s]+)\]\]/g, '($1 파일을 저장함)');
+    if (clip && t.length > clip) t = '…' + t.slice(-clip);
     const content = mine ? t : m.author === 'tool' ? `미리보기: ${t}` : `${m.name}: ${t}`;
     const last = out[out.length - 1];
     if (last && last.role === role) last.content += '\n' + content; else out.push({ role, content });
@@ -720,8 +751,9 @@ async function ask(p, signal) {
   const last = [...state.transcript].reverse().find(m => m.author !== 'sys');
   const others = enabled().filter(x => x.id !== p.id && x.id !== last?.author);
   const route = resolve(p);
+  const small = route.kind === 'webllm';
   const body = {
-    route, model: p.model, system: buildSystem(p), messages: buildMessages(p), apiKey: route.key || '',
+    route, model: p.model, system: small ? buildSystemLocal(p) : buildSystem(p), messages: buildMessages(p, small ? 700 : 0), apiKey: route.key || '',
     meta: { id: p.id, name: p.name, topic: state.topic, last: last?.name, lastText: last?.text, other: others.length ? others[Math.floor(Math.random() * others.length)].name : '' },
   };
   return ((await chatApi(body, signal)) || '').trim();
@@ -749,6 +781,7 @@ const resting = {}; // id -> 다시 말할 수 있는 시각
 const awake = p => p?.enabled && !(resting[p.id] > Date.now());
 function restOf(e) {
   const m = String(e.message || '');
+  if (e.local) return { ms: e.local === 'busy' ? 5000 : 1e12, why: e.local === 'busy' ? '브라우저 AI가 아직 준비 중이에요' : '브라우저 AI를 쓸 수 없어요' };
   if (/^429|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(m)) return { ms: 60000, why: '무료 사용 한도에 걸려서 1분 쉬어요' };
   if (/^(401|403)/.test(m)) return { ms: 1e12, why: '키가 맞지 않아요. 설정의 "AI 연결"에서 키를 확인해 주세요' };
   if (/^(404|400)/.test(m)) return { ms: 1e12, why: '이 모델을 쓸 수 없어요. 설정에서 모델 이름을 확인해 주세요' };
@@ -844,7 +877,7 @@ function renderSettings() {
       </div>
       <div class="grid">
         <label class="f">모델 이름<input data-f="model" list="models" value="${esc(p.model)}" placeholder="예: gemini-3.8-flash, z-ai/glm-5.3:free"></label>
-        <label class="f">연결할 서비스<select data-f="via"><option value="">자동</option>${Object.entries(SERVICES).map(([k, v]) => `<option value="${k}" ${p.via === k ? 'selected' : ''}>${esc(v.label)}${v.free ? ' (무료)' : ''}</option>`).join('')}</select></label>
+        <label class="f">연결할 서비스<select data-f="via"><option value="">자동</option><option value="browser" ${p.via === 'browser' ? 'selected' : ''}>이 브라우저 안 (키 없음)</option>${Object.entries(SERVICES).map(([k, v]) => `<option value="${k}" ${p.via === k ? 'selected' : ''}>${esc(v.label)}${v.free ? ' (무료)' : ''}</option>`).join('')}</select></label>
       </div>
       <div class="how">${esc(howText(p))}</div>
       <label class="f">성격 / 역할<textarea data-f="persona" rows="2">${esc(p.persona)}</textarea></label>
@@ -888,6 +921,7 @@ function renderKeys() {
     : canOAuth() ? `<button type="button" class="primary" data-or-connect>🔗 버튼 한 번으로 무료 연결 (OpenRouter)</button>
         OpenRouter에 <b>구글 계정 등으로 로그인</b>하고 <b>"허용"</b>만 누르면 끝이에요. 키를 복사할 필요가 없어요.<div class="or-sep">— 또는 아래에 키를 직접 넣기 —</div>`
       : '버튼 한 번 연결은 <b>사이트 주소</b>(https)에서 열었을 때만 돼요. 지금처럼 파일로 열었다면 아래에 키를 직접 넣어 주세요.';
+  renderLocal();
   $('#keyFree').innerHTML = ks.filter(k => SERVICES[k].free).map(keyRow).join('');
   $('#keyPaid').innerHTML = ks.filter(k => !SERVICES[k].free).map(keyRow).join('');
   const team = freeTeam();
@@ -1024,6 +1058,7 @@ async function jpost(url, headers, body, signal) {
 async function chatApi(b, signal) {
   const { route, model, system, messages, apiKey, meta = {} } = b;
   if (route.kind !== 'mock' && !model) throw new Error('모델 이름이 비어 있어요. ⚙️ 설정에서 입력하세요.');
+  if (route.kind === 'webllm') return localChat(model, system, messages, signal);
   if (route.kind === 'server') {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, system, messages }), signal });
     const j = await r.json().catch(() => ({}));
@@ -1482,6 +1517,228 @@ document.addEventListener('click', e => {
     state.keys.openrouter = ''; delete keyStatus.openrouter; save(); renderKeys(); renderMembers(); renderLog();
   }
 });
+
+/* ---------- 브라우저 안 AI (키 없이) ---------- */
+// 작은 AI 모델을 한 번 내려받아 이 브라우저(그래픽 카드, WebGPU) 안에서 직접 돌림. 서버·키·돈 필요 없음.
+// 모델 파일은 브라우저 저장소에 남아서 다음부터는 바로 켜져요. 한 번에 모델 하나만 올리고, 팀원 셋이 같은 모델을 나눠 씀.
+const WEBLLM_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+const LOCAL_MODELS = [
+  { id: 'Qwen3.5-0.8B', label: '가벼움', size: '약 0.4GB', gb: 0.4, note: '빠르지만 가끔 엉뚱한 말을 해요' },
+  { id: 'Qwen3.5-2B', label: '추천', size: '약 1.1GB', gb: 1.1, note: '속도와 말솜씨가 적당해요' },
+  { id: 'Qwen3.5-4B', label: '똑똑함', size: '약 2.4GB', gb: 2.4, note: '말을 제일 잘하지만 좋은 그래픽 카드가 필요해요' },
+];
+const LOCAL_TEAM = [
+  { name: '콩이', persona: '밝고 수다스럽다. 리액션이 크고 아이디어를 막 던진다.' },
+  { name: '두부', persona: '차분하고 꼼꼼하다. 다른 사람 말의 허점을 부드럽게 짚는다.' },
+  { name: '보리', persona: '엉뚱하고 장난기가 많다. 갑자기 화제를 바꾸거나 농담을 한다.' },
+];
+const local = { lib: null, engine: null, id: '', loading: null, pct: -1, phase: '', support: null, cached: {}, q: Promise.resolve() };
+const localModel = () => LOCAL_MODELS.find(m => m.id === state.localModel) || LOCAL_MODELS[1];
+const localErr = (msg, kind = 'off') => Object.assign(new Error(msg), { local: kind });
+async function localSupport() {
+  if (local.support) return local.support;
+  let s;
+  if (!window.isSecureContext) s = { ok: false, why: '브라우저 AI는 사이트 주소(https)로 열었을 때만 돼요.' };
+  else if (!navigator.gpu) s = { ok: false, why: '이 브라우저는 브라우저 AI(WebGPU)를 지원하지 않아요. 컴퓨터의 최신 크롬이나 엣지에서 열어 주세요.' };
+  else {
+    try {
+      const a = await navigator.gpu.requestAdapter();
+      s = a ? { ok: true, f16: a.features.has('shader-f16') } : { ok: false, why: '그래픽 카드를 쓸 수 없어요. 크롬 설정에서 "그래픽 가속"을 켜 보세요.' };
+    } catch { s = { ok: false, why: '그래픽 카드를 쓸 수 없어요.' }; }
+  }
+  return local.support = s;
+}
+// 그래픽 카드가 16비트 계산을 지원하면 더 가볍고 빠른 판(q4f16)을 씀
+const localId = m => /-MLC$/.test(m || '') ? m : (m || localModel().id) + (local.support?.f16 ? '-q4f16_1-MLC' : '-q4f32_1-MLC');
+async function checkCached(m) {
+  if (!local.support?.ok) return;
+  const id = localId(m);
+  if (local.cached[id] !== undefined) return;
+  try { local.lib ||= await import(WEBLLM_URL); local.cached[id] = await local.lib.hasModelInCache(id); } catch { local.cached[id] = false; }
+  renderLocal();
+}
+function localCachedText(m) {
+  const id = localId(m);
+  return local.id === id ? ' · 켜져 있음' : local.cached[id] ? ' · 내려받아 둠' : '';
+}
+function setLocalProgress(pct = -1, text = '') {
+  local.pct = pct;
+  local.phase = pct < 0 ? '' : /fetch|download/i.test(text) ? `AI 내려받는 중 ${Math.round(pct * 100)}%` : '그래픽 카드에 올리는 중…';
+  const t = $('#typing .bubble'); if (t && local.phase) t.textContent = local.phase;
+  let bar = $('#localBar');
+  if (pct >= 0) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'localBar'; $('#composer').before(bar); }
+    bar.innerHTML = `<div class="lbar"><i style="width:${Math.max(3, Math.round(pct * 100))}%"></i></div>🧠 ${esc(local.phase)}${local.cached[local.loading?.id] ? '' : ' · 처음 한 번만 내려받아요'}`;
+  } else bar?.remove();
+  renderLocal();
+}
+async function localEngine(model) {
+  const s = await localSupport(); if (!s.ok) throw localErr(s.why);
+  if (local.broken) throw localErr(local.broken);
+  const id = localId(model);
+  if (local.engine && local.id === id && !local.loading) return local.engine;
+  if (local.loading) {
+    if (local.loading.id === id) return local.loading.p;
+    await local.loading.p.catch(() => {});
+    return localEngine(model);
+  }
+  const p = (async () => {
+    try { local.lib ||= await import(WEBLLM_URL); }
+    catch { throw localErr('브라우저 AI 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', 'busy'); }
+    let timer, rejectStall;
+    const stall = new Promise((_, rej) => { rejectStall = rej; });
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => rejectStall(new Error('stalled')), LOCAL_WAIT.load); };
+    const cb = r => { arm(); setLocalProgress(r.progress ?? 0, r.text || ''); };
+    try {
+      arm();
+      if (local.engine) { local.id = ''; local.engine.setInitProgressCallback(cb); await Promise.race([local.engine.reload(id), stall]); }
+      else local.engine = await Promise.race([local.lib.CreateMLCEngine(id, { initProgressCallback: cb }), stall]);
+    } catch (e) {
+      clearTimeout(timer);
+      if (e.message === 'stalled') { try { local.engine?.unload(); } catch {} local.engine = null; throw localErr('내려받기가 너무 오래 멈춰 있어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', 'busy'); }
+      const m = String(e.message || e);
+      if (/memory|buffer|device.*lost|limit/i.test(m)) throw localErr('그래픽 카드 메모리가 부족해요. 설정에서 더 가벼운 모델을 골라 주세요.');
+      if (/quota|storage/i.test(m)) throw localErr('저장 공간이 부족해서 AI를 내려받지 못했어요.');
+      throw localErr('브라우저 AI를 켜지 못했어요: ' + m.slice(0, 120), /fetch|network/i.test(m) ? 'busy' : 'off');
+    }
+    clearTimeout(timer);
+    local.id = id; local.cached[id] = true;
+    return local.engine;
+  })();
+  local.loading = { id, p };
+  try { return await p; } finally { local.loading = null; setLocalProgress(); renderMembers(); }
+}
+// 작은 AI는 한 번에 기억하는 양(약 4천 토큰)이 적어서 프롬프트를 짧게
+const LOCAL_CTX = 4096;
+const LOCAL_WAIT = { load: 240000, first: 150000, next: 60000 }; // 이만큼 아무 진전이 없으면 멈춘 걸로 봄
+const estTok = s => { let h = 0; for (const c of s) if (c > 'ᄀ') h++; return Math.ceil(h * 0.9 + (s.length - h) / 3.2) + 4; };
+function buildSystemLocal(p) {
+  const others = state.participants.filter(x => x.enabled && x.id !== p.id).map(x => x.name), me = state.userName || '나';
+  return [
+    `너는 단톡방 참가자 "${p.name}"이야. 방에는 사람 "${me}"와 AI 친구들(${others.join(', ') || '없음'})이 있어.`,
+    p.persona ? `너의 성격: ${p.persona}` : '',
+    state.topic ? `방 주제: ${state.topic}` : '',
+    '규칙: 친구 단톡방처럼 편하게 1~2문장만 짧게 말해. "이름:" 같은 이름표 없이 할 말만 써. 한국어로 말해. 앞에서 나온 말을 되풀이하지 마.',
+    `${me}(사람)가 말하면 그 말에 먼저 반응해.`,
+    teamNotes(p).slice(0, 500),
+    state.build ? buildRulesLocal() : '',
+    retro ? retroRules() : '',
+  ].filter(Boolean).join('\n');
+}
+function buildRulesLocal() {
+  const names = Object.keys(state.files);
+  return ['', '[만들기 모드] 팀이 같이 간단한 웹 게임을 만들고 있어. 파일을 쓸 땐 꼭 이 형식으로 파일 전체를 써:',
+    '```html index.html', '<!doctype html>…', '```',
+    '- 파일은 index.html 하나에 CSS·JS를 다 넣어. 외부 주소는 쓰지 마. 짧고 바로 실행되는 코드로.',
+    '- "미리보기:" 에 오류가 있으면 그것부터 고쳐.',
+    names.length ? '현재 파일:\n' + filesShown(2400).join('\n') : '현재 파일: 아직 없음'].join('\n');
+}
+// 기억 한도에 맞게 오래된 메시지부터 덜어 냄
+function fitLocal(system, messages, outTok) {
+  const budget = LOCAL_CTX - outTok - 120 - estTok(system), out = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0; i--) { // 최근 것부터 채움
+    const c = messages[i].content, t = estTok(c);
+    if (used + t <= budget) { out.unshift(messages[i]); used += t; continue; }
+    const room = budget - used;
+    if (room > 80) out.unshift({ ...messages[i], content: '…' + c.slice(-Math.floor(c.length * room / t * 0.95)) }); // 앞부분을 잘라 남은 자리에 맞춤
+    break;
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out.length ? out : [{ role: 'user', content: '(이어서 한마디 해 주세요)' }];
+}
+async function localChat(model, system, messages, signal) {
+  const eng = await localEngine(model);
+  if (signal?.aborted) throw new DOMException('중지', 'AbortError');
+  const outTok = state.build && !retro ? 1500 : 260;
+  const go = async (msgs) => {
+    if (signal?.aborted) throw new DOMException('중지', 'AbortError');
+    const stop = () => eng.interruptGenerate();
+    signal?.addEventListener('abort', stop, { once: true });
+    // 그래픽 카드가 멈추면(메모리 부족 등) 답이 영영 안 올 수 있어서, 글자가 한동안 안 나오면 포기
+    let timer, stalled = false, onStall;
+    const stallP = new Promise((_, rej) => { onStall = rej; });
+    const arm = ms => { clearTimeout(timer); timer = setTimeout(() => { stalled = true; try { eng.interruptGenerate(); } catch {} onStall(new Error('stalled')); }, ms); };
+    try {
+      arm(LOCAL_WAIT.first);
+      const it = await Promise.race([eng.chat.completions.create({
+        messages: [{ role: 'system', content: system }, ...msgs], max_tokens: outTok, temperature: 0.8, top_p: 0.9, frequency_penalty: 0.3, stream: true,
+        ...(/^qwen/i.test(local.id) ? { extra_body: { enable_thinking: false } } : {}),
+      }), stallP]);
+      const iter = it[Symbol.asyncIterator]();
+      let text = '';
+      for (;;) {
+        const nx = await Promise.race([iter.next(), stallP]);
+        if (nx.done) break;
+        text += nx.value.choices?.[0]?.delta?.content || ''; arm(LOCAL_WAIT.next);
+      }
+      return text;
+    } catch (e) {
+      if (signal?.aborted && !stalled) throw new DOMException('중지', 'AbortError');
+      if (stalled || /device.*lost|instance.*no longer|mapAsync/i.test(e.message || '')) {
+        local.broken = '그래픽 카드가 멈췄어요. 설정에서 더 가벼운 모델로 다시 시작해 보세요.';
+        try { local.engine?.unload(); } catch {}
+        local.engine = null; local.id = '';
+        throw localErr(local.broken);
+      }
+      throw e;
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
+  };
+  const job = local.q.then(async () => {
+    let msgs = fitLocal(system, messages, outTok);
+    try { return await go(msgs); }
+    catch (e) {
+      if (!/context window|prompt tokens exceed/i.test(e.message || '')) throw e;
+      return go(fitLocal(system, messages, outTok + 1500)); // 어림이 빗나가면 더 짧게 다시
+    }
+  });
+  local.q = job.catch(() => {}); // 한 번에 한 명씩 생각함
+  const text = await job;
+  if (signal?.aborted) throw new DOMException('중지', 'AbortError');
+  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+}
+function buildLocalTeam(model) {
+  state.localModel = model; state.participants = [];
+  for (const t of LOCAL_TEAM) state.participants.push({ ...newParticipant({ name: t.name, model, persona: t.persona }), via: 'browser' });
+  save();
+}
+async function startLocal(model = localModel().id, ask = true) {
+  const s = await localSupport();
+  if (!s.ok) { alert(s.why); renderLocal(); return; }
+  const m = LOCAL_MODELS.find(x => x.id === model) || localModel();
+  await checkCached(m.id);
+  if (ask && !local.cached[localId(m.id)] && !confirm(`브라우저 AI(${m.label} · ${m.size})를 처음 한 번 내려받아요.\n와이파이에서 하는 걸 추천해요. 다음부터는 바로 켜져요.\n\n시작할까요?`)) return;
+  local.broken = '';
+  buildLocalTeam(m.id); renderSettings(); renderMembers(); renderLog();
+  try { await localEngine(m.id); if (!state.transcript.length) addSys(`브라우저 AI 준비 완료! ${LOCAL_TEAM.map(t => t.name).join(' · ')}는 같은 AI(${m.label})가 성격만 다르게 연기하는 거예요. 말을 걸어 보세요.`); }
+  catch (e) { addSys(e.message, true); }
+}
+function localCta() {
+  const s = local.support;
+  if (s && !s.ok) return '';
+  return `<div class="or-sep">— 또는 —</div><button type="button" data-local-start>🧠 키 없이 시작 (브라우저 안 AI · ${localModel().size})</button><span class="sub2">AI를 한 번 내려받아 이 컴퓨터 안에서 돌려요. 가입·키 필요 없음</span>`;
+}
+function renderLocal() {
+  const el = $('#localQuick'); if (!el) return;
+  const s = local.support, cur = localModel(), on = state.participants.some(p => p.via === 'browser');
+  if (s && !s.ok) { el.innerHTML = `<b>🧠 키 없이: 브라우저 안 AI</b><div class="lnote bad">${esc(s.why)}</div>`; return; }
+  const busy = !!local.loading;
+  el.innerHTML = `<b>🧠 키 없이: 브라우저 안 AI</b>
+    <div class="lnote">AI를 한 번 내려받아 <b>이 컴퓨터 안에서</b> 돌려요. 가입·키·돈 필요 없고, 대화가 밖으로 나가지 않아요. 대신 작은 AI라 위 무료 AI들보다 말솜씨가 서툴러요.</div>
+    <div class="lmodels">${LOCAL_MODELS.map(m => `<label class="lm ${m.id === cur.id ? 'on' : ''}"><input type="radio" name="lmodel" value="${m.id}" ${m.id === cur.id ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+      <span><b>${m.label}</b> ${m.size}${local.cached[localId(m.id)] ? ' <i>✓ 받아 둠</i>' : ''}<small>${m.note}</small></span></label>`).join('')}</div>
+    ${busy || local.pct >= 0 ? `<div class="lbar"><i style="width:${Math.max(3, Math.round(Math.max(0, local.pct) * 100))}%"></i></div><div class="lnote">${esc(local.phase || '준비 중…')}</div>`
+      : `<button type="button" class="primary" data-local-go>${on && local.id === localId(cur.id) ? '✓ 켜져 있어요 · 팀 다시 만들기' : local.cached[localId(cur.id)] ? '브라우저 AI 팀 만들기 (바로 켜짐)' : `내려받고 브라우저 AI 팀 만들기 (${cur.size})`}</button>`}`;
+}
+document.addEventListener('change', e => {
+  if (e.target.name !== 'lmodel') return;
+  state.localModel = e.target.value; save(); renderLocal(); checkCached(e.target.value);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-local-go]')) startLocal(localModel().id);
+  if (e.target.closest('[data-local-start]')) startLocal(localModel().id);
+});
+(async () => { await null; await localSupport(); renderLocal(); if (!state.transcript.length) renderLog(); if (state.participants.some(p => p.via === 'browser')) checkCached(localModel().id); })();
 
 /* ---------- 여러 방 ---------- */
 // 지금 방의 내용은 state.topic/transcript/files… 에 그대로 두고(기존 코드 그대로 동작), 다른 방들은 state.rooms 에 보관.
