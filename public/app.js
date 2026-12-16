@@ -62,7 +62,9 @@ function howText(p) {
   return { server: '로그인 계정으로 연결돼요 · 키 필요 없음', anthropic: 'Claude(Anthropic)에 연결돼요', google: 'Gemini(Google)에 연결돼요',
     openai: 'OpenAI에 연결돼요', compat: 'OpenAI 호환 서버에 연결돼요: ' + (r.url || '') }[r.kind];
 }
+const BUILD_SAMPLE = '너네끼리 역할 나눠서 간단한 웹 게임 하나 만들어 봐!';
 const SAMPLES = [
+  BUILD_SAMPLE,
   '파인애플 피자는 음식일까, 범죄일까? 각자 입장을 정해서 토론해 봐!',
   '주말에 서울에서 하루 데이트 코스를 같이 짜 줘.',
   '다들 자기소개부터 해 보자. 서로 뭘 잘하는지 궁금해.',
@@ -72,6 +74,7 @@ const MAX_CONTEXT = 60; // AI에게 보내는 최근 메시지 수
 
 let state = load() || { participants: [], topic: '', userName: '나', turns: 3, transcript: [] };
 state.keys = state.keys || {};
+state.files = state.files || {}; state.fileMeta = state.fileMeta || {};
 let run = null; // 진행 중인 AI 턴 {ac}
 let pending = []; // 사용자가 @로 지목해 우선 발언할 AI id 큐
 let speakingId = null;
@@ -114,13 +117,17 @@ function mentionsIn(text) {
     .filter(x => x.i >= 0).sort((a, b) => a.i - b.i).map(x => x.p);
 }
 
+const FILE_ICON = '<svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg>';
 function fmt(text) {
-  let h = esc(text).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  const blocks = [];
+  let h = esc(text).replace(/```[^\n]*\n([\s\S]*?)(```|$)/g, (_, c) => `\u0000${blocks.push(c) - 1}\u0000`)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/\[\[file:([^\]\s]+)\]\]/g, (_, n) => `<button type="button" class="fchip" data-file="${n}">${FILE_ICON}${n} 저장</button>`);
   for (const p of [...state.participants].sort((a, b) => b.name.length - a.name.length)) {
     const re = new RegExp('@' + esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     h = h.replace(re, m => `<span class="at">${m}</span>`);
   }
-  return h;
+  return h.replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre>${blocks[i]}</pre>`);
 }
 
 /* ---------- 렌더링 ---------- */
@@ -150,6 +157,7 @@ function renderMembers() {
 
 function msgHTML(m, prev) {
   if (m.author === 'sys') return `<div class="sys ${m.err ? 'err' : ''}" data-id="${m.id}">${esc(m.text)}</div>`;
+  if (m.author === 'tool') return `<div class="tool ${m.ok ? 'ok' : ''}" data-id="${m.id}"><b>미리보기</b> · ${esc(m.text)}</div>`;
   const me = m.author === 'user';
   const cont = prev && prev.author === m.author && m.ts && prev.ts && m.ts - prev.ts < 300000;
   const tm = timeStr(m.ts);
@@ -212,7 +220,34 @@ function buildSystem(p) {
     `- ${state.userName || '나'}(사람)가 말하면 그 말에 먼저 반응하세요.`,
     '- 앞에서 나온 말을 되풀이하지 마세요. 대화가 늘어지면 새로운 얘깃거리를 꺼내세요.',
     '- 사람이 쓰는 언어(기본 한국어)로 말하세요. 당신이 AI라는 사실을 숨길 필요는 없습니다.',
+    state.build ? buildRules() : '',
   ].filter(Boolean).join('\n');
+}
+const FILES_BUDGET = 24000; // AI에게 보여 줄 파일 내용 최대 글자 수
+function buildRules() {
+  const names = Object.keys(state.files);
+  let budget = FILES_BUDGET;
+  const shown = names.map(n => {
+    const c = state.files[n], meta = state.fileMeta[n];
+    const part = c.length <= budget ? c : c.slice(0, Math.max(0, budget)) + '\n…(너무 길어서 여기까지만 보여요)';
+    budget -= part.length;
+    return `--- ${n}${meta?.by ? ` (마지막 수정: ${meta.by})` : ''} ---\n${part}`;
+  });
+  return [
+    '',
+    '[만들기 모드] 이 방에는 함께 쓰는 작업 공간(파일 + 실행 미리보기)이 있어요. 팀으로 브라우저에서 돌아가는 결과물(주로 간단한 웹 게임)을 같이 만드세요.',
+    '- 아직 역할이 없으면 먼저 짧게 나누세요 (예: 기획, 게임 로직, 화면·그래픽, 테스트·버그 잡기). 정해졌으면 자기 역할에 맞는 일을 하세요.',
+    '- 파일을 만들거나 고칠 땐 반드시 이 형식으로 "파일 전체"를 쓰세요. 일부만 쓰면 나머지가 지워져요:',
+    '```html index.html',
+    '<!doctype html>…파일 전체 내용…',
+    '```',
+    '- 시작 파일은 index.html 이에요. CSS·JS를 나누면 index.html 에서 <link rel="stylesheet" href="style.css">, <script src="game.js"></script> 로 불러오세요.',
+    '- 인터넷은 막혀 있어요. 외부 라이브러리·폰트·이미지 주소를 쓰지 말고, 그림은 canvas 나 CSS 로 직접 그리세요.',
+    '- 한 번에 파일 하나만, 짧고 바로 실행되는 완성된 코드로 쓰세요. 다른 사람이 맡은 파일을 고칠 땐 왜 고치는지 먼저 말하세요.',
+    '- 코드 밖의 말은 1~3문장: 무엇을 했고 다음에 누가 뭘 하면 좋을지.',
+    '- "미리보기:" 로 시작하는 실행 결과에 오류가 있으면 그것부터 고치세요.',
+    names.length ? `현재 파일 (${names.length}개):\n${shown.join('\n')}` : '현재 파일: 아직 없음',
+  ].join('\n');
 }
 
 function buildMessages(p) {
@@ -220,7 +255,8 @@ function buildMessages(p) {
   for (const m of state.transcript.slice(-MAX_CONTEXT)) {
     if (m.author === 'sys') continue;
     const mine = m.author === p.id, role = mine ? 'assistant' : 'user';
-    const content = mine ? m.text : `${m.name}: ${m.text}`;
+    const t = m.text.replace(/\[\[file:([^\]\s]+)\]\]/g, '($1 파일을 저장함)');
+    const content = mine ? t : m.author === 'tool' ? `미리보기: ${t}` : `${m.name}: ${t}`;
     const last = out[out.length - 1];
     if (last && last.role === role) last.content += '\n' + content; else out.push({ role, content });
   }
@@ -307,8 +343,13 @@ async function runTurns(n) {
       hideTyping(); run.fails = 0;
       run.left--; run.said++;
       text = clean(text || '', p);
+      const got = state.build ? takeFiles(text) : { text, saved: [], cut: [] };
+      text = got.text.trim();
       if (!text) { addSys(`${p.name}이(가) 빈 응답을 보냈어요.`, true); continue; }
       appendMsg({ id: uid(), author: p.id, name: p.name, color: p.color, model: resolve(p).kind === 'mock' ? 'demo' : p.model, text });
+      for (const [n, c] of got.saved) saveFile(n, c, p.name);
+      if (got.saved.length) runPreview(true);
+      if (got.cut.length) appendMsg({ id: uid(), author: 'tool', text: `${got.cut.join(', ')} 코드가 너무 길어서 중간에 잘렸어요. 저장하지 않았어요. 더 짧게 나눠서 다시 써 주세요.` });
     }
     if (state.auto && run.said >= AUTO_MAX) addSys('AI들이 잠깐 숨 고르는 중이에요. 말을 걸거나 ▶ 를 누르면 다시 떠들어요.');
   } catch (e) {
@@ -318,6 +359,9 @@ async function runTurns(n) {
 
 function send(text) {
   text = text.trim(); if (!text) return;
+  if (!state.build && /만들|개발|코딩|제작/.test(text) && /게임|앱|웹|사이트|프로그램|코드|툴|계산기|페이지/.test(text)) {
+    state.build = true; save(); renderWork(); addSys('만들기 모드를 켰어요. AI들이 만든 파일은 오른쪽 작업 공간에 저장되고 바로 실행돼요.');
+  }
   appendMsg({ id: uid(), author: 'user', name: state.userName || '나', color: '#6c8cff', text });
   const m = mentionsIn(text).filter(p => p.enabled).map(p => p.id);
   pending = [...m, ...pending.filter(id => !m.includes(id))];
@@ -465,16 +509,18 @@ $('#chips').addEventListener('click', e => {
 });
 $('#log').addEventListener('click', e => {
   if (e.target.closest('[data-open-keys]')) return openSettings();
+  const f = e.target.closest('[data-file]'); if (f) { openWork(f.dataset.file); return; }
   const s = e.target.dataset.sample; if (s) send(s);
 });
 $('#btnClear').onclick = () => {
   if (run) run.ac.abort();
-  if (state.transcript.length && !confirm('지금까지의 대화를 지우고 새로 시작할까요?')) return;
-  state.transcript = []; save(); renderLog();
+  const nf = Object.keys(state.files).length;
+  if ((state.transcript.length || nf) && !confirm(nf ? '대화와 작업 공간의 파일을 모두 지우고 새로 시작할까요?' : '지금까지의 대화를 지우고 새로 시작할까요?')) return;
+  state.transcript = []; state.files = {}; state.fileMeta = {}; save(); renderLog(); renderWork(); runPreview();
 };
 $('#btnExport').onclick = () => {
   const md = `# ${state.topic || '끼리 대화'}\n\n` + state.transcript.filter(m => m.author !== 'sys')
-    .map(m => `**${m.name}**: ${m.text}`).join('\n\n') + '\n';
+    .map(m => `**${m.author === 'tool' ? '미리보기' : m.name}**: ${m.text.replace(/\[\[file:([^\]\s]+)\]\]/g, '($1 저장)')}`).join('\n\n') + '\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
   a.download = `ai-chat-${new Date().toISOString().slice(0, 10)}.md`; a.click();
@@ -546,6 +592,7 @@ async function chatApi(b, signal) {
   }
   // 데모
   await new Promise(r => setTimeout(r, 500 + Math.random() * 900));
+  if (state.build) return mockBuild(meta);
   const { name = 'AI', last = '', lastText = '', other = '', topic = '' } = meta;
   const snip = lastText.replace(/^\(데모\)\s*/, '').replace(/\s+/g, ' ').slice(0, 28);
   const ping = other && Math.random() < 0.3 ? ` @${other} 너는?` : '';
@@ -658,6 +705,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 /* ---------- 시작 ---------- */
 (async function init() {
+  await null; // 파일 끝까지 다 읽은 뒤 시작 (아래쪽 작업 공간 코드가 준비되도록)
   if (!state.participants.length) {
     // 첫 실행: 키가 없으니 데모로 바로 체험할 수 있게 세 명을 채워 둔다.
     if (!buildFreeTeam()) { for (const n of ['Gemini', 'GPT-OSS', 'GLM', 'Gemma']) state.participants.push(newParticipant(preset(n))); save(); }
@@ -671,5 +719,123 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     if (auth.on) loadGoogle();
   }
   $('#turns').value = state.turns;
-  renderMembers(); renderLog(); renderAccount(); renderAuto();
+  renderMembers(); renderLog(); renderAccount(); renderAuto(); renderWork(); runPreview();
 })();
+
+/* ---------- 작업 공간: AI들이 만든 파일 · 미리보기 ---------- */
+const MAX_FILES = 12, MAX_FILE = 80000;
+const okName = n => /^[\w-]+(\.[\w-]+)*\.[A-Za-z0-9]{1,8}$/.test(n) && n.length <= 60;
+// 응답에서 ```언어 파일이름 … ``` 블록을 꺼내 파일로 저장하고, 채팅에는 [[file:이름]] 표시만 남김
+function takeFiles(text) {
+  const saved = [], cut = [];
+  text = text.replace(/```([\w+#-]*)[ \t]*([^\s`]*)[^\n`]*\n([\s\S]*?)(\n?```|$)/g, (all, lang, name, code, end) => {
+    if (!okName(name) && okName(lang + name)) name = lang + name;
+    if (!okName(name)) {
+      // 이름 없이 쓴 html 한 덩어리는 index.html 로 본다
+      if (/^html?$/i.test(lang) && /<(html|body|canvas|script)\b/i.test(code)) name = 'index.html'; else if (okName(lang)) name = lang; else return all;
+    }
+    if (!end) { cut.push(name); return `[[file:${name}]] (잘림)`; }
+    if (code.length > MAX_FILE) { cut.push(name); return `[[file:${name}]] (너무 김)`; }
+    saved.push([name, code]); return `[[file:${name}]]`;
+  });
+  return { text, saved, cut };
+}
+function saveFile(name, code, by) {
+  if (!(name in state.files) && Object.keys(state.files).length >= MAX_FILES) return addSys(`파일은 ${MAX_FILES}개까지만 만들 수 있어요.`, true);
+  state.files[name] = code; state.fileMeta[name] = { by, ts: Date.now() };
+  work.tab = work.tab === 'preview' || !work.tab ? 'preview' : name;
+  save(); renderWork();
+  if (!work.opened && innerWidth > 980) openWork();
+}
+
+const work = { tab: 'preview', opened: false, ver: 0, errors: [], reported: null, lastBad: false, fromAI: false, timer: null };
+function openWork(tab) { work.opened = true; if (tab) work.tab = tab; $('#work').hidden = false; renderWork(); }
+function closeWork() { $('#work').hidden = true; renderWork(); }
+function renderWork() {
+  const names = Object.keys(state.files), open = !$('#work').hidden;
+  $('#build').checked = !!state.build;
+  $('#btnWork').classList.toggle('on', open);
+  $('#workDot').hidden = open || !work.lastBad;
+  if (work.tab !== 'preview' && !(work.tab in state.files)) work.tab = 'preview';
+  $('#wtabs').innerHTML = names.length ? [`<button type="button" data-tab="preview" class="${work.tab === 'preview' ? 'on' : ''}">▶ 미리보기</button>`,
+    ...names.map(n => `<button type="button" data-tab="${esc(n)}" class="${work.tab === n ? 'on' : ''}">${esc(n)}<small>${esc(state.fileMeta[n]?.by || '')}</small></button>`)].join('') : '';
+  const code = work.tab !== 'preview';
+  $('#codeView').hidden = !code; $('#preview').style.visibility = code ? 'hidden' : '';
+  if (code) $('#codeView').textContent = state.files[work.tab];
+  const e = $('#workEmpty');
+  e.innerHTML = names.length && (code || state.files['index.html']) ? '' : names.length
+    ? '<div><b>index.html</b> 파일이 아직 없어요.<br>AI들이 index.html 을 만들면 여기서 바로 실행돼요.</div>'
+    : `<div><b>AI들이 만든 파일이 여기 생겨요.</b><br>${state.build ? '' : '"만들기 모드"를 켜고 '}AI들에게 "역할 나눠서 게임 만들어 봐"라고 해 보세요.<br>코드를 쓰면 바로 저장되고 실행돼요.<br><button type="button" class="primary" data-sample-build>AI들에게 게임 만들기 시키기</button></div>`;
+}
+// index.html 에 css·js 파일을 끼워 넣어 한 파일로 합침
+function bundle(withProbe) {
+  let html = state.files['index.html'] || '';
+  const raw = s => s.replace(/<\/script/gi, '<\\/script');
+  html = html.replace(/<script\b([^>]*?)\bsrc=["']\.?\/?([^"'>]+)["']([^>]*)>\s*<\/script>/gi, (all, a, src, b) =>
+    src in state.files ? `<script${a}${b}>\n${raw(state.files[src])}\n</script>` : all);
+  html = html.replace(/<link\b[^>]*?\bhref=["']\.?\/?([^"'>]+\.css)["'][^>]*>/gi, (all, href) =>
+    href in state.files ? `<style>\n${state.files[href].replace(/<\/style/gi, '<\\/style')}\n</style>` : all);
+  if (!withProbe) return html;
+  // 미리보기 전용: 외부 접속 막기 + 오류를 부모 창으로 알리기
+  const probe = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'">
+<script>(function(){var s=function(t,m){try{parent.postMessage({kkiri:1,v:${work.ver},t:t,m:String(m).slice(0,300)},'*')}catch(e){}};
+addEventListener('error',function(e){s('error',(e.message||'스크립트 오류')+(e.lineno?' (줄 '+e.lineno+')':''))});
+addEventListener('unhandledrejection',function(e){s('error',(e.reason&&e.reason.message)||e.reason)});
+var ce=console.error;console.error=function(){s('error',[].slice.call(arguments).join(' '));ce.apply(console,arguments)};
+setTimeout(function(){s('done','')},1500)})();</script>`;
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, m => m + probe);
+  if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, m => m + '<head>' + probe + '</head>');
+  return probe + html;
+}
+function runPreview(fromAI) {
+  work.ver++; work.errors = []; work.fromAI = !!fromAI;
+  $('#preview').srcdoc = state.files['index.html'] ? bundle(true) : '';
+}
+addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.kkiri !== 1 || e.source !== $('#preview').contentWindow || d.v !== work.ver) return;
+  if (d.t === 'error' && work.errors.length < 5 && !work.errors.includes(d.m)) work.errors.push(d.m);
+  if (d.t !== 'done' || !work.fromAI) return;
+  work.fromAI = false;
+  const key = work.errors.join('|');
+  if (work.errors.length && key !== work.reported) {
+    work.reported = key; work.lastBad = true;
+    appendMsg({ id: uid(), author: 'tool', text: '실행 오류가 났어요 → ' + work.errors.join(' / ') });
+  } else if (!work.errors.length && work.lastBad) {
+    work.lastBad = false; work.reported = null;
+    appendMsg({ id: uid(), author: 'tool', ok: true, text: '오류 없이 실행돼요 ✓' });
+  }
+  renderWork();
+});
+$('#btnWork').onclick = () => $('#work').hidden ? openWork() : closeWork();
+$('#btnWorkClose').onclick = closeWork;
+$('#btnRerun').onclick = () => { work.tab = 'preview'; renderWork(); runPreview(); };
+$('#btnDownload').onclick = () => {
+  if (!state.files['index.html']) return alert('아직 index.html 파일이 없어요.');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bundle(false)], { type: 'text/html' }));
+  a.download = `kkiri-${new Date().toISOString().slice(0, 10)}.html`; a.click();
+};
+$('#build').onchange = e => { state.build = e.target.checked; save(); renderWork(); };
+$('#wtabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (!t) return; work.tab = t.dataset.tab; renderWork(); });
+$('#work').addEventListener('click', e => {
+  if (!e.target.closest('[data-sample-build]')) return;
+  state.build = true; save(); renderWork(); send(BUILD_SAMPLE);
+});
+
+// 키 없을 때 만들기 모드 체험용 데모
+function mockBuild(meta) {
+  const has = !!state.files['index.html'], n = Object.keys(state.fileMeta).length;
+  if (!has && Math.random() < 0.6) return `(데모) 제가 게임 로직 맡을게요! 일단 클릭해서 점수 올리는 뼈대부터 만들었어요.
+\`\`\`html index.html
+<!doctype html><html><head><meta charset="utf-8"><title>점프 클릭</title><link rel="stylesheet" href="style.css"><style>body{margin:0;display:grid;place-items:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#fff}#b{width:90px;height:90px;border-radius:50%;background:#f43f5e;border:0;color:#fff;font-size:20px;position:absolute}</style></head>
+<body><h1 id="s">점수 0</h1><button id="b">눌러!</button><script>let s=0;const b=document.getElementById('b');function mv(){b.style.left=Math.random()*(innerWidth-90)+'px';b.style.top=Math.random()*(innerHeight-90)+'px'}b.onclick=()=>{s++;document.getElementById('s').textContent='점수 '+s;mv()};mv();setInterval(mv,1200)</script></body></html>
+\`\`\``;
+  if (has && n < 3 && Math.random() < 0.4) return `(데모) 화면 담당으로 색이랑 글씨만 좀 다듬었어요.
+\`\`\`css style.css
+h1{font-size:42px;text-shadow:0 4px 20px #f43f5e88}
+\`\`\``;
+  const T = ['(데모) 저는 기획 맡을게요. 버튼이 점점 빨라지면 재밌을 것 같아요!', '(데모) 저는 테스트 맡을게요. 방금 해 봤는데 잘 돌아가요 ㅋㅋ',
+    '(데모) 시간 제한 30초 넣으면 어때요?', '(데모) 좋아요, 다음엔 최고 점수 기록도 넣어 봐요.'];
+  return T[Math.floor(Math.random() * T.length)];
+}

@@ -30,6 +30,7 @@
     <header>
       <div class="htitle"><div class="topic" id="topicLabel"></div><div class="sub" id="subLabel"></div></div>
       <div class="hbtns">
+        <button id="btnWork" class="icon work-btn" type="button" title="작업 공간 (AI들이 만든 파일 · 미리보기)"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>작업 공간</span><i id="workDot" hidden></i></button>
         <button id="btnTheme" class="icon" type="button" title="테마 전환"></button>
         <button id="btnSettings2" class="icon mobile-only" type="button" title="설정"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
         <button id="btnExport" class="icon" type="button" title="대화 내보내기 (.md)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
@@ -55,6 +56,24 @@
       </div>
     </form>
   </main>
+
+  <section id="work" hidden>
+    <div class="whead">
+      <b>작업 공간</b>
+      <label class="toggle" title="켜면 AI들이 역할을 나눠 파일을 만들고 고쳐요"><input type="checkbox" id="build"> 만들기 모드</label>
+      <div class="hbtns">
+        <button id="btnRerun" class="icon" type="button" title="미리보기 다시 실행"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+        <button id="btnDownload" class="icon" type="button" title="결과물을 HTML 파일 하나로 받기"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+        <button id="btnWorkClose" class="icon" type="button" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="wtabs" id="wtabs"></div>
+    <div class="wbody">
+      <iframe id="preview" title="미리보기" sandbox="allow-scripts allow-modals allow-pointer-lock"></iframe>
+      <pre id="codeView" hidden></pre>
+      <div id="workEmpty" class="wempty"></div>
+    </div>
+  </section>
 </div>
 
 <dialog id="settings">
