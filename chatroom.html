@@ -248,6 +248,49 @@ details.paid{margin-bottom:8px}
   .work-btn span{display:none}
 }
 
+/* ───── 팀 성장 ───── */
+.team-card{display:block;text-align:left;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:14px;padding:10px 12px;margin-bottom:6px;transition:.15s}
+.team-card:hover{border-color:var(--accent)}
+.team-card .lv{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14px}
+.team-card .lv small{font-weight:500;color:var(--dim);font-size:12px}
+.bar{height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:7px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#a06cf5);border-radius:99px;transition:width .4s}
+.team-card .st{font-size:12px;color:var(--dim)}
+.member .role{color:var(--accent);font-weight:600}
+.tl-head{display:flex;gap:16px;align-items:center;margin:18px 0 6px}
+.tl-big{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:24px;background:linear-gradient(135deg,var(--accent),#a06cf5);flex-shrink:0;line-height:1;text-align:center}
+.tl-big small{display:block;font-size:10px;font-weight:600;opacity:.85}
+.tl-head .bar{margin:8px 0 4px}
+.tl-head .meta{flex:1;min-width:0;font-size:13px;color:var(--dim)}
+.tl-head .meta b{color:var(--text);font-size:15px}
+.tbtns{display:flex;gap:8px;margin:14px 0 4px}
+.tbtns .primary{margin:0;flex:1}
+.ghost{background:var(--panel2);border:1px solid transparent;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;flex:1;transition:.15s}
+.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.tmem{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center}
+.tmem .av{width:30px;height:30px;font-size:12px}
+.tmem input{background:var(--panel2);border:1px solid transparent;border-radius:9px;padding:6px 10px;outline:none;font-size:13px;width:100%}
+.tmem input:focus{border-color:var(--accent)}
+.tmem small{color:var(--dim);font-size:12px;white-space:nowrap}
+.lessons{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lessons li{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border-radius:12px;padding:9px 12px;font-size:13.5px;line-height:1.5}
+.lessons li span{flex:1}
+.lessons li small{color:var(--dim);font-size:11.5px;display:block}
+.lessons li button{background:none;border:0;color:var(--dim);padding:0 2px;font-size:16px;line-height:1}
+.lessons li button:hover{color:var(--bad)}
+.addl{display:flex;gap:6px;margin-top:8px}
+.addl input{flex:1;background:var(--panel2);border:1px solid transparent;border-radius:10px;padding:8px 11px;outline:none;font-size:13px}
+.addl input:focus{border-color:var(--accent)}
+.addl button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:0 14px;font-weight:600;font-size:13px}
+.projs{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+.projs li{border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.projs li small{color:var(--dim)}
+.empty-note{color:var(--dim);font-size:13px}
+.danger{background:none;border:0;color:var(--bad);font-size:12.5px;padding:0;margin-top:18px}
+.note{display:inline-block;background:color-mix(in srgb,#ca8a04 14%,transparent);color:color-mix(in srgb,#ca8a04 75%,var(--text));border-radius:8px;padding:1px 8px;font-size:13.5px;font-weight:600}
+.msg.me .note{background:#ffffff2e;color:#fff}
+.sys.lvup{color:var(--accent);background:var(--accent-soft);border-color:transparent;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -259,6 +302,7 @@ details.paid{margin-bottom:8px}
     </div>
     <div class="side-title">참가자 <span id="count"></span></div>
     <div id="members"></div>
+    <button id="btnTeamCard" class="team-card" type="button" title="팀 노트 · 회고 · 레벨"></button>
     <div class="account"></div>
     <button id="btnSettings" class="side-btn"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>설정 · 참가자 관리</button>
   </aside>
@@ -269,6 +313,7 @@ details.paid{margin-bottom:8px}
       <div class="hbtns">
         <button id="btnWork" class="icon work-btn" type="button" title="작업 공간 (AI들이 만든 파일 · 미리보기)"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>작업 공간</span><i id="workDot" hidden></i></button>
         <button id="btnTheme" class="icon" type="button" title="테마 전환"></button>
+        <button id="btnTeamM" class="icon mobile-only" type="button" title="팀 노트"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></button>
         <button id="btnSettings2" class="icon mobile-only" type="button" title="설정"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
         <button id="btnExport" class="icon" type="button" title="대화 내보내기 (.md)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
         <button id="btnClear" class="icon" type="button" title="새 대화"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
@@ -343,6 +388,11 @@ details.paid{margin-bottom:8px}
       <div class="adds" id="adds"></div>
     </section>
   </div>
+</dialog>
+
+<dialog id="teamDlg">
+  <form method="dialog" class="dlg-head"><h2>팀 노트</h2><button class="icon" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="dlg-body" id="teamBody"></div>
 </dialog>
 
 <datalist id="models"><option value="gemini-3.8-flash"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="openai/gpt-oss-120b"><option value="qwen/qwen3.8-27b"><option value="z-ai/glm-5.3:free"><option value="google/gemma-4-31b-it:free"><option value="nvidia/nemotron-3-ultra-550b-a55b:free"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"><option value="gpt-5.6-luna"><option value="gpt-5.6-terra"><option value="deepseek-chat"><option value="llama3.2"></datalist>
@@ -425,6 +475,7 @@ const MAX_CONTEXT = 60; // AI에게 보내는 최근 메시지 수
 let state = load() || { participants: [], topic: '', userName: '나', turns: 3, transcript: [] };
 state.keys = state.keys || {};
 state.files = state.files || {}; state.fileMeta = state.fileMeta || {};
+state.team = Object.assign({ lessons: [], roles: {}, stats: {}, projects: [] }, state.team);
 let run = null; // 진행 중인 AI 턴 {ac}
 let pending = []; // 사용자가 @로 지목해 우선 발언할 AI id 큐
 let speakingId = null;
@@ -477,6 +528,7 @@ function fmt(text) {
     const re = new RegExp('@' + esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     h = h.replace(re, m => `<span class="at">${m}</span>`);
   }
+  h = h.replace(/^([ \t]*(?:📝\s*)?(?:배운\s*점|내\s*역할)\s*[:：].+)$/gm, '<span class="note">📝 $1</span>');
   return h.replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre>${blocks[i]}</pre>`);
 }
 
@@ -493,7 +545,7 @@ function renderMembers() {
   $('#members').innerHTML = state.participants.map(p => `
     <div class="member ${p.enabled ? '' : 'off'} ${speakingId === p.id ? 'speaking' : ''}">
       ${avatar(p.name, p.color)}
-      <div class="meta"><div class="nm">${esc(p.name)}</div><div class="md">${esc(p.model || '모델 미지정')}${resolve(p).kind === 'mock' ? ' · 데모' : ''}</div></div>
+      <div class="meta"><div class="nm">${esc(p.name)}</div><div class="md">${state.team.roles[p.id] ? `<span class="role">${esc(state.team.roles[p.id])}</span> · ` : ''}${esc(p.model || '모델 미지정')}${resolve(p).kind === 'mock' ? ' · 데모' : ''}</div></div>
       <button class="switch ${p.enabled ? 'on' : ''}" data-toggle="${p.id}" title="${p.enabled ? '대화에서 빼기' : '대화에 넣기'}"></button>
     </div>`).join('') || '<div style="color:var(--dim);font-size:13px;padding:8px">참가자가 없어요. 설정에서 추가하세요.</div>';
   $('#chips').innerHTML = state.participants.filter(p => p.enabled)
@@ -503,10 +555,11 @@ function renderMembers() {
   const t = $('#topicLabel'); t.textContent = state.topic || '방 주제 없음'; t.classList.toggle('none', !state.topic);
   $('#subLabel').textContent = on.length ? on.map(p => p.name).join(' · ') + (state.userName ? ` · ${state.userName}` : '') : '참여 중인 AI가 없어요';
   $('#btnTheme').innerHTML = document.documentElement.dataset.theme === 'dark' ? ICON.sun : ICON.moon;
+  renderTeamCard();
 }
 
 function msgHTML(m, prev) {
-  if (m.author === 'sys') return `<div class="sys ${m.err ? 'err' : ''}" data-id="${m.id}">${esc(m.text)}</div>`;
+  if (m.author === 'sys') return `<div class="sys ${m.err ? 'err' : ''} ${m.lvup ? 'lvup' : ''}" data-id="${m.id}">${esc(m.text)}</div>`;
   if (m.author === 'tool') return `<div class="tool ${m.ok ? 'ok' : ''}" data-id="${m.id}"><b>미리보기</b> · ${esc(m.text)}</div>`;
   const me = m.author === 'user';
   const cont = prev && prev.author === m.author && m.ts && prev.ts && m.ts - prev.ts < 300000;
@@ -570,7 +623,9 @@ function buildSystem(p) {
     `- ${state.userName || '나'}(사람)가 말하면 그 말에 먼저 반응하세요.`,
     '- 앞에서 나온 말을 되풀이하지 마세요. 대화가 늘어지면 새로운 얘깃거리를 꺼내세요.',
     '- 사람이 쓰는 언어(기본 한국어)로 말하세요. 당신이 AI라는 사실을 숨길 필요는 없습니다.',
+    teamNotes(p),
     state.build ? buildRules() : '',
+    retro ? retroRules() : '',
   ].filter(Boolean).join('\n');
 }
 const FILES_BUDGET = 24000; // AI에게 보여 줄 파일 내용 최대 글자 수
@@ -621,7 +676,7 @@ async function ask(p, signal) {
   const route = resolve(p);
   const body = {
     route, model: p.model, system: buildSystem(p), messages: buildMessages(p), apiKey: route.key || '',
-    meta: { name: p.name, topic: state.topic, last: last?.name, lastText: last?.text, other: others.length ? others[Math.floor(Math.random() * others.length)].name : '' },
+    meta: { id: p.id, name: p.name, topic: state.topic, last: last?.name, lastText: last?.text, other: others.length ? others[Math.floor(Math.random() * others.length)].name : '' },
   };
   return ((await chatApi(body, signal)) || '').trim();
 }
@@ -654,6 +709,7 @@ function restOf(e) {
   return { ms: 30000, why: '응답이 없어서 잠깐 쉬어요' };
 }
 function pickSpeaker() {
+  if (retro) return enabled().filter(awake).find(p => !retro.done.has(p.id)) || null;
   while (pending.length) { const p = byId(pending.shift()); if (awake(p)) return p; }
   const last = [...state.transcript].reverse().find(m => m.author !== 'sys');
   if (last && last.author !== 'user' && Math.random() < 0.8) { // 지목받은 AI는 대개 대답한다
@@ -679,7 +735,7 @@ async function runTurns(n) {
     while (run.left > 0) {
       if (run.said) await pace(ac.signal);
       const p = pickSpeaker();
-      if (!p) { addSys('지금 말할 수 있는 AI가 없어요. 잠시 후 ▶ 를 눌러 주세요.', true); run.left = 0; break; }
+      if (!p) { if (!retro) addSys('지금 말할 수 있는 AI가 없어요. 잠시 후 ▶ 를 눌러 주세요.', true); run.left = 0; break; }
       showTyping(p);
       let text;
       try { text = await ask(p, ac.signal); } catch (e) {
@@ -697,14 +753,22 @@ async function runTurns(n) {
       text = got.text.trim();
       if (!text) { addSys(`${p.name}이(가) 빈 응답을 보냈어요.`, true); continue; }
       appendMsg({ id: uid(), author: p.id, name: p.name, color: p.color, model: resolve(p).kind === 'mock' ? 'demo' : p.model, text });
+      const fixing = work.lastBad && got.saved.length > 0;
       for (const [n, c] of got.saved) saveFile(n, c, p.name);
       if (got.saved.length) runPreview(true);
+      const before = teamLevel().lv;
+      takeNotes(text, p);
+      const st = state.team.stats[p.id] ||= { msgs: 0, files: 0, fixes: 0 };
+      st.msgs++; st.files += got.saved.length; if (fixing) st.fixes++;
+      if (retro) retro.done.add(p.id);
+      save(); renderMembers(); levelUp(before);
       if (got.cut.length) appendMsg({ id: uid(), author: 'tool', text: `${got.cut.join(', ')} 코드가 너무 길어서 중간에 잘렸어요. 저장하지 않았어요. 더 짧게 나눠서 다시 써 주세요.` });
     }
-    if (state.auto && run.said >= AUTO_MAX) addSys('AI들이 잠깐 숨 고르는 중이에요. 말을 걸거나 ▶ 를 누르면 다시 떠들어요.');
+    if (retro) finishRetro();
+    else if (state.auto && run.said >= AUTO_MAX) addSys('AI들이 잠깐 숨 고르는 중이에요. 말을 걸거나 ▶ 를 누르면 다시 떠들어요.');
   } catch (e) {
     if (e.name !== 'AbortError') addSys(`${e.who || 'AI'} 응답 실패: ${e.message}`, true);
-  } finally { run = null; pending = []; setBusy(false); hideTyping(); }
+  } finally { run = null; pending = []; retro = null; setBusy(false); hideTyping(); }
 }
 
 function send(text) {
@@ -865,7 +929,7 @@ $('#log').addEventListener('click', e => {
 $('#btnClear').onclick = () => {
   if (run) run.ac.abort();
   const nf = Object.keys(state.files).length;
-  if ((state.transcript.length || nf) && !confirm(nf ? '대화와 작업 공간의 파일을 모두 지우고 새로 시작할까요?' : '지금까지의 대화를 지우고 새로 시작할까요?')) return;
+  if ((state.transcript.length || nf) && !confirm((nf ? '대화와 작업 공간의 파일을 모두 지우고 새로 시작할까요?' : '지금까지의 대화를 지우고 새로 시작할까요?') + '\n(팀 노트·레벨은 그대로 남아요)')) return;
   state.transcript = []; state.files = {}; state.fileMeta = {}; save(); renderLog(); renderWork(); runPreview();
 };
 $('#btnExport').onclick = () => {
@@ -942,6 +1006,7 @@ async function chatApi(b, signal) {
   }
   // 데모
   await new Promise(r => setTimeout(r, 500 + Math.random() * 900));
+  if (retro) return mockRetro(meta);
   if (state.build) return mockBuild(meta);
   const { name = 'AI', last = '', lastText = '', other = '', topic = '' } = meta;
   const snip = lastText.replace(/^\(데모\)\s*/, '').replace(/\s+/g, ' ').slice(0, 28);
@@ -1185,9 +1250,141 @@ function mockBuild(meta) {
 \`\`\`css style.css
 h1{font-size:42px;text-shadow:0 4px 20px #f43f5e88}
 \`\`\``;
+  if (!state.team.roles[meta.id] && Math.random() < 0.5) return `(데모) 저도 한 자리 맡을게요.\n내 역할: ${['기획', '게임 로직', '화면·그래픽', '테스트'][Math.floor(Math.random() * 4)]}`;
   const T = ['(데모) 저는 기획 맡을게요. 버튼이 점점 빨라지면 재밌을 것 같아요!', '(데모) 저는 테스트 맡을게요. 방금 해 봤는데 잘 돌아가요 ㅋㅋ',
     '(데모) 시간 제한 30초 넣으면 어때요?', '(데모) 좋아요, 다음엔 최고 점수 기록도 넣어 봐요.'];
   return T[Math.floor(Math.random() * T.length)];
+}
+
+/* ---------- 팀 성장: 팀 노트 · 역할 · 회고 · 레벨 ---------- */
+// AI 모델이 스스로 학습하는 건 아니고, 팀이 쌓은 노트를 매번 읽고 참고하게 해서 손발을 맞춰 간다.
+const MAX_LESSONS = 30;
+let retro = null; // 회고 중이면 { done: Set(id), before: 레벨, lessons: 시작 시 개수 }
+function teamNotes(p) {
+  const t = state.team, L = t.lessons.slice(-15);
+  const roles = enabled().filter(x => t.roles[x.id]).map(x => `${x.name}=${t.roles[x.id]}`);
+  const projs = t.projects.slice(-3).map(x => `${x.title}${x.files?.length ? ` (파일: ${x.files.join(', ')})` : ''}`);
+  if (!L.length && !roles.length && !projs.length && !state.build && !retro) return '';
+  return ['', '[팀 노트] 이 팀이 그동안 쌓은 기억이에요. 참고해서 같은 실수를 반복하지 마세요.',
+    L.length ? '배운 점:\n' + L.map(x => '- ' + x.text).join('\n') : '',
+    roles.length ? '팀원 역할: ' + roles.join(', ') + (t.roles[p.id] ? ` (당신은 ${t.roles[p.id]})` : '') : '',
+    projs.length ? '지난 프로젝트: ' + projs.join(' / ') : '',
+    state.build || retro ? '- 다음에도 꼭 도움이 될 깨달음이 생기면 메시지 끝에 "배운 점: …" 한 줄로 남기세요 (가끔, 진짜 쓸모 있을 때만). 역할이 정해지거나 바뀌면 "내 역할: …" 한 줄로 남기세요.' : '',
+  ].filter(Boolean).join('\n');
+}
+function retroRules() {
+  return ['', '[회고 시간] 방금까지 한 작업을 돌아보는 시간이에요. 다른 사람 말은 되풀이하지 말고, 당신 입장에서 짧게:',
+    '1) 잘된 점 한 가지  2) 아쉬웠던 점 한 가지', '3) 다음 프로젝트에서 팀이 지킬 것을 "배운 점: …" 한 줄로 (구체적으로, 예: "배운 점: 코드 쓰기 전에 화면 크기부터 정하자")',
+    '코드는 쓰지 마세요.'].join('\n');
+}
+const norm = s => s.replace(/\s+/g, ' ').replace(/[.!~。]+$/, '').trim().toLowerCase();
+function takeNotes(text, p) {
+  for (const m of text.matchAll(/^[ \t]*(?:📝\s*)?(배운\s*점|내\s*역할)\s*[:：]\s*(.+)$/gm)) {
+    const v = m[2].trim().slice(0, 200); if (!v) continue;
+    if (m[1].includes('역할')) { state.team.roles[p.id] = v.slice(0, 30); continue; }
+    addLesson(v, p.name);
+  }
+}
+function addLesson(text, by) {
+  const L = state.team.lessons, n = norm(text);
+  if (!n || L.some(x => norm(x.text) === n)) return false;
+  L.push({ id: uid(), text, by, ts: Date.now() });
+  while (L.length > MAX_LESSONS) L.shift();
+  return true;
+}
+function teamXP() {
+  const t = state.team, st = Object.values(t.stats);
+  const sum = k => st.reduce((a, x) => a + (x[k] || 0), 0);
+  return sum('files') * 2 + sum('fixes') * 3 + t.lessons.length * 2 + t.projects.length * 5 + Math.floor(sum('msgs') / 10);
+}
+// 레벨 n 에 필요한 누적 XP: 5·n·(n-1)/2 → 0, 5, 15, 30, 50 …
+function teamLevel() {
+  const xp = teamXP(); let lv = 1; while (xp >= 5 * lv * (lv + 1) / 2) lv++;
+  const lo = 5 * lv * (lv - 1) / 2, hi = 5 * lv * (lv + 1) / 2;
+  return { lv, xp, pct: Math.round((xp - lo) / (hi - lo) * 100), need: hi - xp };
+}
+function levelUp(before) {
+  const now = teamLevel().lv;
+  if (now > before) appendMsg({ id: uid(), author: 'sys', lvup: true, text: `🎉 팀 레벨 업! Lv.${before} → Lv.${now}` });
+}
+function renderTeamCard() {
+  const { lv, pct, need } = teamLevel(), t = state.team;
+  $('#btnTeamCard').innerHTML = `<div class="lv">⭐ 팀 레벨 ${lv}<small>다음까지 ${need}XP</small></div><div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="st">배운 점 ${t.lessons.length} · 프로젝트 ${t.projects.length}</div>`;
+}
+function renderTeam() {
+  const { lv, xp, pct, need } = teamLevel(), t = state.team, ps = state.participants;
+  $('#teamBody').innerHTML = `
+    <div class="tl-head"><div class="tl-big"><div><small>Lv.</small>${lv}</div></div>
+      <div class="meta"><b>팀 레벨 ${lv}</b> · ${xp}XP<div class="bar"><i style="width:${pct}%"></i></div>다음 레벨까지 ${need}XP · 파일 만들기, 버그 고치기, 배운 점, 프로젝트 완성으로 올라가요</div></div>
+    <p class="hint">AI 자체가 학습하는 건 아니에요. 대신 팀이 <b>배운 점·역할·지난 프로젝트</b>를 노트로 남기고, 매번 대화할 때 모든 AI가 이 노트를 읽고 참고해요. 그래서 같은 실수를 덜 하고 점점 손발이 맞아져요.</p>
+    <div class="tbtns"><button type="button" class="primary" data-act="retro">🔁 회고하기</button><button type="button" class="ghost" data-act="new">✨ 새 프로젝트 시작</button></div>
+    <section><h3>팀원 · 역할</h3>
+      ${ps.length ? `<div class="tmem">${ps.map(p => { const st = t.stats[p.id] || {}; return `${avatar(p.name, p.color)}
+        <input data-role="${p.id}" value="${esc(t.roles[p.id] || '')}" placeholder="${esc(p.name)}의 역할 (AI가 정하거나 직접 입력)">
+        <small>발언 ${st.msgs || 0} · 파일 ${st.files || 0} · 버그 수정 ${st.fixes || 0}</small>`; }).join('')}</div>` : '<p class="empty-note">참가자가 없어요.</p>'}
+    </section>
+    <section><h3>배운 점 ${t.lessons.length}/${MAX_LESSONS}</h3>
+      ${t.lessons.length ? `<ul class="lessons">${[...t.lessons].reverse().map(x => `<li><span>${esc(x.text)}<small>${esc(x.by || '')} · ${new Date(x.ts).toLocaleDateString('ko-KR')}</small></span><button type="button" data-del-lesson="${x.id}" title="지우기">×</button></li>`).join('')}</ul>`
+        : '<p class="empty-note">아직 없어요. 만들기 모드에서 작업하거나 회고를 하면 AI들이 배운 점을 남겨요.</p>'}
+      <form class="addl" id="addLesson"><input placeholder="직접 추가: 예) 게임은 항상 휴대폰에서도 되게 만들자" maxlength="200"><button>추가</button></form>
+    </section>
+    <section><h3>프로젝트 기록 ${t.projects.length}</h3>
+      ${t.projects.length ? `<ul class="projs">${[...t.projects].reverse().map(x => `<li><b>${esc(x.title)}</b><br><small>${new Date(x.ts).toLocaleDateString('ko-KR')} · 파일 ${x.files?.length || 0}개 · 새로 배운 점 ${x.lessons || 0}개</small></li>`).join('')}</ul>`
+        : '<p class="empty-note">회고를 하면 프로젝트가 기록돼요.</p>'}
+    </section>
+    <button type="button" class="danger" data-act="reset">팀 노트·레벨 초기화</button>`;
+}
+const teamDlg = $('#teamDlg');
+function openTeam() { renderTeam(); teamDlg.showModal(); }
+$('#btnTeamCard').onclick = $('#btnTeamM').onclick = openTeam;
+teamDlg.addEventListener('close', renderMembers);
+$('#teamBody').addEventListener('input', e => {
+  const id = e.target.dataset.role; if (!id) return;
+  const v = e.target.value.trim().slice(0, 30);
+  if (v) state.team.roles[id] = v; else delete state.team.roles[id];
+  save(); renderMembers();
+});
+$('#teamBody').addEventListener('submit', e => {
+  e.preventDefault(); const i = e.target.querySelector('input');
+  const before = teamLevel().lv;
+  if (i.value.trim() && addLesson(i.value.trim().slice(0, 200), state.userName || '나')) { save(); levelUp(before); }
+  renderTeam(); renderMembers();
+});
+$('#teamBody').addEventListener('click', e => {
+  const d = e.target.dataset.delLesson;
+  if (d) { state.team.lessons = state.team.lessons.filter(x => x.id !== d); save(); renderTeam(); renderMembers(); return; }
+  const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
+  if (act === 'retro') { teamDlg.close(); startRetro(); }
+  if (act === 'new') { teamDlg.close(); $('#btnClear').click(); }
+  if (act === 'reset' && confirm('팀 노트(배운 점·역할·프로젝트 기록)와 레벨을 모두 지울까요?')) {
+    state.team = { lessons: [], roles: {}, stats: {}, projects: [] }; save(); renderTeam(); renderMembers();
+  }
+});
+function projectTitle() {
+  if (state.topic) return state.topic.slice(0, 40);
+  const first = state.transcript.find(m => m.author === 'user');
+  return first ? first.text.replace(/\s+/g, ' ').slice(0, 40) : '이름 없는 대화';
+}
+function startRetro() {
+  if (run) return addSys('AI들이 말하는 중이에요. 끝나면 다시 눌러 주세요.', true);
+  if (!state.transcript.some(m => m.author !== 'sys')) return addSys('회고할 대화가 아직 없어요. 먼저 같이 뭔가 만들어 보세요!', true);
+  const n = enabled().filter(awake).length; if (!n) return addSys('회고할 AI가 없어요.', true);
+  retro = { done: new Set(), before: teamLevel().lv, lessons: state.team.lessons.length };
+  addSys('🔁 회고 시간! AI들이 잘된 점·아쉬운 점·배운 점을 한 명씩 말해요.');
+  runTurns(n);
+}
+function finishRetro() {
+  const r = retro, t = state.team;
+  t.projects.push({ title: projectTitle(), ts: Date.now(), files: Object.keys(state.files), lessons: Math.max(0, t.lessons.length - r.lessons) });
+  if (t.projects.length > 50) t.projects.shift();
+  save(); renderMembers();
+  addSys(`📒 회고 끝! 새로 배운 점 ${Math.max(0, t.lessons.length - r.lessons)}개가 팀 노트에 저장됐어요. 다음 대화부터 모든 AI가 참고해요.`);
+  levelUp(r.before);
+}
+function mockRetro(meta) {
+  const L = ['코드 쓰기 전에 역할부터 정하면 훨씬 빨라요', '파일은 한 번에 하나씩 고치자', '휴대폰 화면에서도 되는지 꼭 확인하자', '오류가 나면 다른 일보다 먼저 고치자', '처음엔 작게 만들고 조금씩 키우자'];
+  return `(데모) 잘된 점: 다들 역할을 잘 나눴어요. 아쉬운 점: 테스트를 늦게 했어요.\n배운 점: ${L[Math.floor(Math.random() * L.length)]}`;
 }
 
 </script>

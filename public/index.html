@@ -22,6 +22,7 @@
     </div>
     <div class="side-title">참가자 <span id="count"></span></div>
     <div id="members"></div>
+    <button id="btnTeamCard" class="team-card" type="button" title="팀 노트 · 회고 · 레벨"></button>
     <div class="account"></div>
     <button id="btnSettings" class="side-btn"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>설정 · 참가자 관리</button>
   </aside>
@@ -32,6 +33,7 @@
       <div class="hbtns">
         <button id="btnWork" class="icon work-btn" type="button" title="작업 공간 (AI들이 만든 파일 · 미리보기)"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>작업 공간</span><i id="workDot" hidden></i></button>
         <button id="btnTheme" class="icon" type="button" title="테마 전환"></button>
+        <button id="btnTeamM" class="icon mobile-only" type="button" title="팀 노트"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></button>
         <button id="btnSettings2" class="icon mobile-only" type="button" title="설정"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
         <button id="btnExport" class="icon" type="button" title="대화 내보내기 (.md)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
         <button id="btnClear" class="icon" type="button" title="새 대화"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
@@ -106,6 +108,11 @@
       <div class="adds" id="adds"></div>
     </section>
   </div>
+</dialog>
+
+<dialog id="teamDlg">
+  <form method="dialog" class="dlg-head"><h2>팀 노트</h2><button class="icon" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="dlg-body" id="teamBody"></div>
 </dialog>
 
 <datalist id="models"><option value="gemini-3.8-flash"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="openai/gpt-oss-120b"><option value="qwen/qwen3.8-27b"><option value="z-ai/glm-5.3:free"><option value="google/gemma-4-31b-it:free"><option value="nvidia/nemotron-3-ultra-550b-a55b:free"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"><option value="gpt-5.6-luna"><option value="gpt-5.6-terra"><option value="deepseek-chat"><option value="llama3.2"></datalist>
