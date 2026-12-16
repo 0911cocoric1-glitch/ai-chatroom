@@ -20,6 +20,8 @@
       <span class="logo"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
       <span>끼리</span>
     </div>
+    <div class="side-title rooms-title">방 <button id="btnNewRoom" type="button" class="newroom" title="새 방 만들기">+ 새 방</button></div>
+    <div id="rooms" class="rooms"></div>
     <div class="side-title">참가자 <span id="count"></span></div>
     <div id="members"></div>
     <button id="btnTeamCard" class="team-card" type="button" title="팀 노트 · 회고 · 레벨"></button>
@@ -33,6 +35,7 @@
       <div class="hbtns">
         <button id="btnWork" class="icon work-btn" type="button" title="작업 공간 (AI들이 만든 파일 · 미리보기)"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>작업 공간</span><i id="workDot" hidden></i></button>
         <button id="btnTheme" class="icon" type="button" title="테마 전환"></button>
+        <button id="btnRoomsM" class="icon mobile-only" type="button" title="방 목록"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
         <button id="btnTeamM" class="icon mobile-only" type="button" title="팀 노트"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></button>
         <button id="btnSettings2" class="icon mobile-only" type="button" title="설정"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
         <button id="btnExport" class="icon" type="button" title="대화 내보내기 (.md)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
@@ -109,6 +112,11 @@
       <div class="adds" id="adds"></div>
     </section>
   </div>
+</dialog>
+
+<dialog id="roomsDlg">
+  <form method="dialog" class="dlg-head"><h2>방 목록</h2><button class="icon" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="dlg-body"><button type="button" class="primary" data-new-room style="margin-top:16px">+ 새 방 만들기</button><div class="rooms rooms-m"></div></div>
 </dialog>
 
 <dialog id="teamDlg">

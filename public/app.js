@@ -82,7 +82,14 @@ let speakingId = null;
 let serverKeys = {};
 
 function load() { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } }
-function save() { localStorage.setItem(STORE, JSON.stringify(state)); pushState(); }
+let warnedFull = false;
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); warnedFull = false; }
+  catch (e) { // 브라우저 저장 공간(보통 5MB) 이 가득 참
+    if (!warnedFull) { warnedFull = true; setTimeout(() => alert('브라우저 저장 공간이 가득 찼어요. 안 쓰는 방을 지우면 다시 저장돼요.'), 0); }
+  }
+  pushState();
+}
 
 /* ---------- 참가자 ---------- */
 function newParticipant(preset = PRESETS[PRESETS.length - 1]) {
@@ -155,7 +162,7 @@ function renderMembers() {
   const t = $('#topicLabel'); t.textContent = state.topic || '방 주제 없음'; t.classList.toggle('none', !state.topic);
   $('#subLabel').textContent = on.length ? on.map(p => p.name).join(' · ') + (state.userName ? ` · ${state.userName}` : '') : '참여 중인 AI가 없어요';
   $('#btnTheme').innerHTML = document.documentElement.dataset.theme === 'dark' ? ICON.sun : ICON.moon;
-  renderTeamCard();
+  renderTeamCard(); renderRooms();
 }
 
 function msgHTML(m, prev) {
@@ -330,7 +337,7 @@ function pickSpeaker() {
 async function runTurns(n) {
   if (run) { run.left = Math.max(run.left, n); return; } // 진행 중이면 남은 발언 수만 늘림
   if (!enabled().length) return addSys('대화에 참여 중인 AI가 없어요. 설정에서 추가하거나 켜 주세요.', true);
-  const ac = new AbortController(); run = { ac, left: n, said: 0, fails: 0 }; setBusy(true);
+  const ac = new AbortController(); const myRun = run = { ac, left: n, said: 0, fails: 0, room: state.roomId }; setBusy(true);
   try {
     while (run.left > 0) {
       if (run.said) await pace(ac.signal);
@@ -346,6 +353,8 @@ async function runTurns(n) {
         if (++run.fails >= 4) { run.left = 0; addSys('오류가 계속 나서 잠깐 멈췄어요.', true); break; }
         continue;
       }
+      // 기다리는 사이 멈추거나 방을 옮겼으면 이 답은 버린다
+      if (ac.signal.aborted || run !== myRun || myRun.room !== state.roomId) throw new DOMException('중지', 'AbortError');
       hideTyping(); run.fails = 0;
       run.left--; run.said++;
       text = clean(text || '', p);
@@ -368,7 +377,7 @@ async function runTurns(n) {
     else if (state.auto && run.said >= AUTO_MAX) addSys('AI들이 잠깐 숨 고르는 중이에요. 말을 걸거나 ▶ 를 누르면 다시 떠들어요.');
   } catch (e) {
     if (e.name !== 'AbortError') addSys(`${e.who || 'AI'} 응답 실패: ${e.message}`, true);
-  } finally { run = null; pending = []; retro = null; setBusy(false); hideTyping(); }
+  } finally { if (run === myRun) { run = null; pending = []; retro = null; setBusy(false); hideTyping(); } }
 }
 
 function send(text) {
@@ -611,7 +620,7 @@ async function chatApi(b, signal) {
     return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
   }
   // 데모
-  await new Promise(r => setTimeout(r, 500 + Math.random() * 900));
+  await sleep(500 + Math.random() * 900, signal);
   if (retro) return mockRetro(meta);
   if (state.build) return mockBuild(meta);
   const { name = 'AI', last = '', lastText = '', other = '', topic = '' } = meta;
@@ -963,7 +972,7 @@ $('#teamBody').addEventListener('click', e => {
   if (d) { state.team.lessons = state.team.lessons.filter(x => x.id !== d); save(); renderTeam(); renderMembers(); return; }
   const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
   if (act === 'retro') { teamDlg.close(); startRetro(); }
-  if (act === 'new') { teamDlg.close(); $('#btnClear').click(); }
+  if (act === 'new') { teamDlg.close(); newRoom(); }
   if (act === 'reset' && confirm('팀 노트(배운 점·역할·프로젝트 기록)와 레벨을 모두 지울까요?')) {
     state.team = { lessons: [], roles: {}, stats: {}, projects: [] }; save(); renderTeam(); renderMembers();
   }
@@ -1034,3 +1043,75 @@ document.addEventListener('click', e => {
     state.keys.openrouter = ''; delete keyStatus.openrouter; save(); renderKeys(); renderMembers(); renderLog();
   }
 });
+
+/* ---------- 여러 방 ---------- */
+// 지금 방의 내용은 state.topic/transcript/files… 에 그대로 두고(기존 코드 그대로 동작), 다른 방들은 state.rooms 에 보관.
+// 참가자 AI · 키 · 팀 노트는 모든 방이 함께 씀 → 방을 옮겨 다녀도 팀은 계속 성장.
+const ROOM_FIELDS = ['topic', 'transcript', 'files', 'fileMeta', 'build'];
+state.rooms = state.rooms || []; state.roomId = state.roomId || uid();
+const blankRoom = () => ({ topic: '', transcript: [], files: {}, fileMeta: {}, build: false });
+const lastTs = r => r.transcript?.length ? r.transcript[r.transcript.length - 1].ts || 0 : 0;
+function roomTitle(r) {
+  if (r.topic) return r.topic;
+  const u = (r.transcript || []).find(m => m.author === 'user');
+  return u ? u.text.replace(/\s+/g, ' ').slice(0, 30) : '새 방';
+}
+function roomSnap() { const r = { id: state.roomId, ts: lastTs(state) || state.roomTs || Date.now() }; for (const k of ROOM_FIELDS) r[k] = state[k]; return r; }
+function loadRoom(r) { for (const k of ROOM_FIELDS) state[k] = r[k] ?? blankRoom()[k]; state.roomId = r.id; state.roomTs = r.ts; }
+function allRooms() { return [roomSnap(), ...state.rooms].sort((a, b) => (b.ts || 0) - (a.ts || 0)); }
+function stopAll() { if (run) { run.ac.abort(); run = null; } retro = null; pending = []; setBusy(false); hideTyping(); } // 바로 새 대화를 시작할 수 있게 즉시 비움
+function afterSwitch() {
+  save(); work.tab = 'preview'; work.lastBad = false; work.reported = null;
+  renderMembers(); renderLog(); renderWork(); runPreview();
+  if (roomsDlg.open) roomsDlg.close();
+}
+function switchRoom(id) {
+  if (id === state.roomId) { if (roomsDlg.open) roomsDlg.close(); return; }
+  const i = state.rooms.findIndex(r => r.id === id); if (i < 0) return;
+  stopAll();
+  const next = state.rooms.splice(i, 1)[0];
+  state.rooms.push(roomSnap()); loadRoom(next); afterSwitch();
+}
+function newRoom() {
+  stopAll();
+  const empty = !state.transcript.length && !Object.keys(state.files).length && !state.topic;
+  if (!empty) { state.rooms.push(roomSnap()); loadRoom({ id: uid(), ts: Date.now(), ...blankRoom() }); }
+  afterSwitch(); $('#input').focus();
+}
+function deleteRoom(id) {
+  const r = id === state.roomId ? roomSnap() : state.rooms.find(x => x.id === id); if (!r) return;
+  const busy = r.transcript?.length || Object.keys(r.files || {}).length;
+  if (busy && !confirm(`"${roomTitle(r)}" 방을 지울까요? 대화와 파일이 모두 사라져요. (팀 노트는 그대로)`)) return;
+  if (id !== state.roomId) { state.rooms = state.rooms.filter(x => x.id !== id); save(); renderRooms(); return; }
+  stopAll();
+  const next = [...state.rooms].sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  if (next) { state.rooms = state.rooms.filter(x => x.id !== next.id); loadRoom(next); } else loadRoom({ id: uid(), ts: Date.now(), ...blankRoom() });
+  afterSwitch();
+}
+function ago(ts) {
+  if (!ts) return '';
+  const m = Math.floor((Date.now() - ts) / 60000);
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
+}
+function renderRooms() {
+  const html = allRooms().map(r => {
+    const n = (r.transcript || []).filter(m => m.author !== 'sys').length, f = Object.keys(r.files || {}).length;
+    const cur = r.id === state.roomId;
+    return `<div class="room ${cur ? 'cur' : ''}" data-room="${r.id}" role="button" tabindex="0">
+      <span class="ri">${r.build || f ? '🛠' : '💬'}</span>
+      <span class="rm"><div class="rn">${esc(roomTitle(r))}</div><div class="rs">${n ? `메시지 ${n}` : '비어 있음'}${f ? ` · 파일 ${f}` : ''}${lastTs(r) ? ' · ' + ago(lastTs(r)) : ''}</div></span>
+      <button type="button" class="rdel" data-del-room="${r.id}" title="방 지우기">×</button></div>`;
+  }).join('');
+  document.querySelectorAll('.rooms').forEach(el => el.innerHTML = html);
+}
+const roomsDlg = $('#roomsDlg');
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-del-room]'); if (d) { e.stopPropagation(); deleteRoom(d.dataset.delRoom); return; }
+  const r = e.target.closest('[data-room]'); if (r) { switchRoom(r.dataset.room); return; }
+  if (e.target.closest('[data-new-room]')) newRoom();
+});
+document.addEventListener('keydown', e => { const r = e.target.closest?.('[data-room]'); if (r && e.key === 'Enter') switchRoom(r.dataset.room); });
+$('#btnNewRoom').onclick = newRoom;
+$('#btnRoomsM').onclick = () => { renderRooms(); roomsDlg.showModal(); };
+$('#topicLabel').onclick = () => { openSettings(); setTimeout(() => $('#sTopic').focus(), 50); };
+setInterval(() => { if (!document.hidden) renderRooms(); }, 60000); // "n분 전" 갱신
