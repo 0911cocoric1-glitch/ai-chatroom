@@ -662,7 +662,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     // 첫 실행: 키가 없으니 데모로 바로 체험할 수 있게 세 명을 채워 둔다.
     if (!buildFreeTeam()) { for (const n of ['Gemini', 'GPT-OSS', 'GLM', 'Gemma']) state.participants.push(newParticipant(preset(n))); save(); }
   }
-  if (location.protocol.startsWith('http')) {
+  if (location.protocol.startsWith('http') && !window.STATIC_SITE) { // 정적 사이트(GitHub Pages)엔 로그인 서버가 없음
     try {
       const me = await (await fetch('/api/me')).json();
       Object.assign(auth, { clientId: me.googleClientId || '', on: !!me.googleClientId, user: me.user, usage: me.usage, providers: me.providers || {} });

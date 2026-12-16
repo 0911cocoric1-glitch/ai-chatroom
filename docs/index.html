@@ -294,6 +294,7 @@ details.paid{margin-bottom:8px}
 </dialog>
 
 <datalist id="models"><option value="gemini-3.8-flash"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="openai/gpt-oss-120b"><option value="qwen/qwen3.8-27b"><option value="z-ai/glm-5.3:free"><option value="google/gemma-4-31b-it:free"><option value="nvidia/nemotron-3-ultra-550b-a55b:free"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"><option value="claude-fable-5-2"><option value="gpt-5.6-luna"><option value="gpt-5.6-terra"><option value="deepseek-chat"><option value="llama3.2"></datalist>
+<script>window.STATIC_SITE=true</script>
 <script>
 // AI 단톡방 — 클라이언트
 const $ = (s, r = document) => r.querySelector(s);
@@ -959,7 +960,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     // 첫 실행: 키가 없으니 데모로 바로 체험할 수 있게 세 명을 채워 둔다.
     if (!buildFreeTeam()) { for (const n of ['Gemini', 'GPT-OSS', 'GLM', 'Gemma']) state.participants.push(newParticipant(preset(n))); save(); }
   }
-  if (location.protocol.startsWith('http')) {
+  if (location.protocol.startsWith('http') && !window.STATIC_SITE) { // 정적 사이트(GitHub Pages)엔 로그인 서버가 없음
     try {
       const me = await (await fetch('/api/me')).json();
       Object.assign(auth, { clientId: me.googleClientId || '', on: !!me.googleClientId, user: me.user, usage: me.usage, providers: me.providers || {} });
