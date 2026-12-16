@@ -1,0 +1,11 @@
+# Netlify 설정: 빌드 없이 docs/ 폴더를 그대로 사이트로 올림
+[build]
+  publish = "docs"
+  command = "echo '빌드 없음: docs/index.html 그대로 배포'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
